@@ -34,6 +34,7 @@ Rode esse arquivo no SQL Editor **antes** de usar a versão nova. Ele não apaga
   As outras contas recebem uma cópia delas. E-mail errado: o script para e nada muda.
 - `migracao-006-lembrete-diario.sql` — lembrete diário: configuração por pessoa, aparelhos e frases prontas.
 - `migracao-007-frases-de-personagens.sql` — troca 2 frases prontas por 5 de personagens (Tio Patinhas, Seu Madruga…).
+- `migracao-008-reembolsos.sql` — minha parte da compra e devoluções ligadas à compra (reembolsos a receber).
 
 ### Lembrete diário (notificações)
 
