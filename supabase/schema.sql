@@ -51,6 +51,8 @@ create table public.transactions (
   recurrence_id     uuid references public.recurrences(id) on delete set null,
   extraordinario    boolean not null default false,
   extraordinario_cents bigint check (extraordinario_cents >= 0), -- parte extraordinária (vazio = o valor inteiro)
+  minha_parte_cents bigint check (minha_parte_cents >= 0), -- quanto da compra é seu (vazio = o valor inteiro)
+  reembolso_de uuid references public.transactions(id) on delete cascade, -- a devolução aponta para a compra
   created_at        timestamptz not null default now(),
   -- 1º dia do mês de competência; impede o mesmo recorrente duas vezes no mesmo mês.
   competence_month  date generated always as (competence_date - (extract(day from competence_date)::int - 1)) stored,
@@ -58,6 +60,7 @@ create table public.transactions (
 );
 create index transactions_competence_idx on public.transactions (competence_date);
 create index transactions_group_idx on public.transactions (installment_group);
+create index transactions_reembolso_idx on public.transactions (reembolso_de);
 
 create table public.budgets (
   id            uuid primary key default gen_random_uuid(),

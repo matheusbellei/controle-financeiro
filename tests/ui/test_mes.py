@@ -138,10 +138,11 @@ class Mes(UITest):
         self.page.fill('#busca-mes', 'pada'); self.page.wait_for_timeout(150)
         self.assertIn('Padaria', self.texto('#lista-mes')); self.assertNotIn('Uber', self.texto('#lista-mes'))
 
-    def test_estorno_grava_negativo(self):
+    def test_estorno_nao_e_opcao_de_lancamento_novo(self):
+        # A devolução agora é registrada pelo botão da compra (ver test_reembolsos), ligada a ela.
         self.preparar(); self.recarregar()
-        self.lancar('20', 'Devolução', estorno=True)
-        self.assertEqual(self.db('transactions')[0]['amount_cents'], -2000)
+        self.page.click('#novo-lancamento')
+        self.assertTrue(self.page.is_hidden('#campo-estorno'))
 
     def test_valor_invalido_nao_salva(self):
         self.preparar(); self.recarregar()

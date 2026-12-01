@@ -349,6 +349,7 @@ function createStore(client) {
         if (filtros.competence_from) q = q.gte('competence_date', filtros.competence_from);
         if (filtros.competence_to) q = q.lte('competence_date', filtros.competence_to);
         if (filtros.owner_id) q = q.eq('owner_id', filtros.owner_id);
+        if (filtros.com_reembolso) q = q.not('reembolso_de', 'is', null);
         q = q.order(table === 'lembrete_config' ? 'owner_id' : 'id').range(from, from + PAGE - 1); // lembrete_config não tem id
         const page = check(await q) || [];
         all.push(...page);
@@ -607,6 +608,16 @@ function orcamentoPorTag(txs, tags) {
     comuns: totalsByRootTag(saidas.map((t) => ({ ...t, kind: 'gasto', amount_cents: t.amount_cents - valorExtra(t) })), tags),
     extras: totalsByRootTag(saidas.filter((t) => valorExtra(t) > 0).map((t) => ({ ...t, kind: 'gasto', amount_cents: valorExtra(t) })), tags),
   };
+}
+// Reembolsos: a devolução é um gasto negativo ligado à compra (reembolso_de). Enquanto não volta, a pendência
+// continua contando como gasto. "A receber" só mostra o que falta; não muda gasto nem saldo.
+function minhaParteCents(t) { return t.minha_parte_cents == null ? Math.abs(t.amount_cents) : t.minha_parte_cents; }
+function devolvidoCents(t, devolucoes) {
+  return devolucoes.filter((d) => d.reembolso_de === t.id).reduce((s, d) => s + Math.abs(d.amount_cents), 0);
+}
+function aReceberCents(t, devolucoes) {
+  if (t.kind !== 'gasto' || t.reembolso_de) return 0;
+  return Math.max(0, Math.abs(t.amount_cents) - minhaParteCents(t) - devolvidoCents(t, devolucoes));
 }
 // Divide a parte extraordinária entre as parcelas, na proporção do valor de cada uma.
 function dividirExtra(valores, extraTotal) {
@@ -915,7 +926,14 @@ TELAS.mes = async function (el) {
   if (meus.length !== antes) todos.push(...meus.slice(antes));
   const budgets = await store.list('budgets');
   const txs = filtrarDono(todos);
-  mesDados = { txs, todos };
+  let devolucoes = [];
+  try { devolucoes = filtrarDono(await store.list('transactions', { com_reembolso: true })); } catch (e) { devolucoes = []; }
+  mesDados = { txs, todos, devolucoes };
+  // Reembolsos a receber: o que ainda falta voltar das compras deste mês. Não muda gasto nem saldo.
+  const aReceber = txs.filter((t) => t.kind === 'gasto' && !t.reembolso_de)
+    .map((t) => ({ t, v: aReceberCents(t, devolucoes) })).filter((x) => x.v > 0);
+  const totalAReceber = aReceber.reduce((soma, x) => soma + x.v, 0);
+  const linhaAReceber = aReceber.length ? `Reembolsos a receber ${num(totalAReceber)} · ${aReceber.length} ${aReceber.length === 1 ? 'item' : 'itens'}` : '';
   const r = monthSummary(txs);
   const hoje = todayISO();
   const ehMesAtual = hoje.slice(0, 7) === mesISO().slice(0, 7);
@@ -962,10 +980,10 @@ TELAS.mes = async function (el) {
       <div class="cartao"><div class="rotulo">Saiu</div><div class="valor" id="resumo-saiu">${num(r.gastos + r.investido + r.doacoes)}</div>
         <div class="suave" id="resumo-so-gastos">só gastos ${num(r.gastos)}</div></div>
       <div class="cartao"><div class="rotulo">Livre planejado</div><div class="valor ${r.livre < 0 ? 'negativo' : ''}" id="resumo-livre">${num(r.livre)}</div>
-        <div class="suave">mês inteiro</div></div>
+        <div class="suave">mês inteiro${!ehMesAtual && linhaAReceber ? ` · ${linhaAReceber}` : ''}</div></div>
       ${ehMesAtual ? `<div class="cartao destaque-hoje" id="cartao-hoje"><div class="rotulo">Saldo atual</div>
         <div class="valor ${saldoHoje < 0 ? 'negativo' : ''}" id="resumo-hoje">${num(saldoHoje)}</div>
-        <div class="suave">até ${formatDateBR(hoje).slice(0, 5)} · conta + dinheiro</div></div>` : ''}
+        <div class="suave">até ${formatDateBR(hoje).slice(0, 5)} · conta + dinheiro</div>${linhaAReceber ? `<div class="suave" id="resumo-a-receber">${linhaAReceber}</div>` : ''}</div>` : ''}
     </div>
     <div class="colunas">
       <div class="cartao" id="orcamentos"><div class="barra-titulo"><h2>Orçamento</h2>
@@ -1066,6 +1084,9 @@ function desenharListaMes() {
   $$('.item .editar', lista).forEach((b) => b.addEventListener('click', () => {
     const tx = mesDados.txs.find((t) => t.id === b.closest('.item').dataset.id); abrirLancamento(tx);
   }));
+  $$('.item .devolver', lista).forEach((b) => b.addEventListener('click', () => {
+    const tx = mesDados.txs.find((t) => t.id === b.closest('.item').dataset.id); abrirDevolucao(tx);
+  }));
   $$('.item .excluir', lista).forEach((b) => b.addEventListener('click', () => {
     const tx = mesDados.txs.find((t) => t.id === b.closest('.item').dataset.id); confirmarExclusao(tx);
   }));
@@ -1087,13 +1108,20 @@ function itemHTML(t) {
   }
   if (t.installment_total > 1) det.push(`parcela ${t.installment_n}/${t.installment_total}`);
   if (t.payment === 'credito' && t.purchase_date !== t.competence_date) det.push(`compra ${formatDateBR(t.purchase_date).slice(0, 5)}`);
+  const devs = mesDados.devolucoes || [];
+  const ehCompra = t.kind === 'gasto' && !t.reembolso_de;
+  const devolvido = ehCompra ? devolvidoCents(t, devs) : 0;
+  const falta = ehCompra ? aReceberCents(t, devs) : 0;
+  if (devolvido > 0) det.push(`devolvido ${formatBRL(devolvido)}`);
+  if (falta > 0) det.push(`<strong>falta ${formatBRL(falta)}</strong>`);
+  if (t.reembolso_de) det.push('devolução');
   const sinal = t.kind === 'receita' ? 'positivo' : '';
   return `<div class="item" data-id="${t.id}">
     <div class="icone-tag" style="background:${esc(cor)}"><i class="ti ti-${esc(icone)}"></i></div>
     <div class="meio"><div class="desc">${esc(t.description || TIPOS[t.kind])}${t.recurrence_id ? ' <i class="ti ti-repeat suave" title="Recorrente"></i>' : ''}</div>
       <div class="det">${det.join(' · ')}</div></div>
     <div class="valor ${sinal}">${num(t.amount_cents)}</div>
-    ${meu ? `<div class="acoes"><button class="btn-icone editar" aria-label="Editar"><i class="ti ti-pencil"></i></button>
+    ${meu ? `<div class="acoes">${falta > 0 ? '<button class="btn-icone devolver" aria-label="Registrar devolução" title="Registrar devolução"><i class="ti ti-cash"></i></button>' : ''}<button class="btn-icone editar" aria-label="Editar"><i class="ti ti-pencil"></i></button>
       <button class="btn-icone excluir" aria-label="Excluir"><i class="ti ti-trash"></i></button></div>` : ''}
   </div>`;
 }
@@ -1135,6 +1163,8 @@ function abrirLancamento(tx = null) {
       <span style="margin:0">Gasto extraordinário<br><span class="suave">Planejado para ficar fora do orçamento (ex.: cirurgia, viagem). Conta no que saiu, mas não estoura a barra da tag.</span></span></label>
     <label class="campo" id="campo-extra-valor" hidden><span>Quanto disso é extraordinário (o resto conta no orçamento)</span>
       <input id="lanc-extra-valor" data-moeda inputmode="numeric" value="${tx && tx.extraordinario ? mascaraDigitos(String(valorExtra(tx))) : ''}"></label>
+    <label class="campo" id="campo-minha" hidden><span>Minha parte (vazio = a compra inteira é minha)</span>
+      <input id="lanc-minha" data-moeda inputmode="numeric" value="${tx && tx.minha_parte_cents != null ? mascaraDigitos(String(tx.minha_parte_cents)) : ''}"></label>
     <label class="campo" id="campo-estorno" style="display:flex; gap:8px; align-items:center">
       <input type="checkbox" id="lanc-estorno" style="width:auto" ${tx && tx.amount_cents < 0 ? 'checked' : ''}><span style="margin:0">É um estorno (devolução)</span></label>
     <div class="aviso-credito" id="lanc-aviso"></div>
@@ -1182,7 +1212,9 @@ function abrirLancamento(tx = null) {
       const gasto = COM_PAGAMENTO(f.tipo);
       const credito = gasto && f.pag === 'credito';
       $('#campo-pag', m).hidden = !gasto;
-      $('#campo-estorno', m).hidden = f.tipo !== 'gasto';
+      const estornoAntigo = f.tipo === 'gasto' && !!(tx && tx.amount_cents < 0);
+      $('#campo-estorno', m).hidden = !estornoAntigo;
+      $('#campo-minha', m).hidden = f.tipo !== 'gasto' || estornoAntigo;
       $('#campo-extra', m).hidden = f.tipo !== 'gasto';
       $('#campo-extra-valor', m).hidden = f.tipo !== 'gasto' || !$('#lanc-extra', m).checked;
       $('#campo-parcelas', m).hidden = editando || !credito;
@@ -1235,6 +1267,9 @@ async function salvarLancamento(tx, f) {
   const gasto = COM_PAGAMENTO(f.tipo);
   const payment = gasto ? f.pag : null;
   const estorno = f.tipo === 'gasto' && $('#lanc-estorno').checked;
+  const minhaTxt = f.tipo === 'gasto' && !estorno ? $('#lanc-minha').value.trim() : '';
+  const minha = minhaTxt ? parseBRL(minhaTxt) : null;
+  if (minha !== null && (minha < 0 || minha > valor)) { erro.textContent = 'Sua parte precisa estar entre R$ 0,00 e o valor do lançamento.'; return; }
   const fatura = payment === 'credito' ? $('#lanc-fatura').value : null;
   if (payment === 'credito' && !fatura) { erro.textContent = 'Informe quando cai na fatura do cartão.'; return; }
   if (fatura && fatura < data) { erro.textContent = 'A data da fatura não pode ser antes da compra.'; return; }
@@ -1255,6 +1290,8 @@ async function salvarLancamento(tx, f) {
   if (extra && (!extraValor || extraValor <= 0)) { erro.textContent = 'Informe quanto do valor é extraordinário.'; return; }
   if (extra && extraValor > valor) { erro.textContent = 'A parte extraordinária não pode ser maior que o valor do lançamento.'; return; }
   const parcial = extra && extraValor < valor;
+  // Minha parte: só vai no banco quando há algo a dizer (funciona antes da migração 008).
+  if (f.tipo === 'gasto' && !estorno && (minha !== null || (tx && tx.minha_parte_cents !== undefined))) campos.minha_parte_cents = minha;
   const temColuna = !!(tx && tx.extraordinario_cents !== undefined);
   const extraCentsDe = (amount) => (parcial ? Math.round((amount * extraValor) / valor) : null);
   if (parcial || temColuna) campos.extraordinario_cents = extraCentsDe(valor);
@@ -1269,9 +1306,11 @@ async function salvarLancamento(tx, f) {
         const valores = $('#modal').lerParcelas();
         const parcelas = splitInstallments(valor, n, data, fatura, valores);
         const extras = parcial ? dividirExtra(parcelas.map((p) => p.amount_cents), extraValor) : null;
+        const minhas = minha !== null ? dividirExtra(parcelas.map((p) => p.amount_cents), minha) : null;
         await store.insert('transactions', parcelas.map((p, i) => ({
           ...campos, ...p, purchase_date: data, installment_group: group,
-          ...(extras ? { extraordinario_cents: extras[i] } : {}) })));
+          ...(extras ? { extraordinario_cents: extras[i] } : {}),
+          ...(minhas ? { minha_parte_cents: minhas[i] } : {}) })));
       } else {
         await store.insert('transactions', { ...campos, amount_cents: estorno ? -valor : valor,
           purchase_date: data, competence_date: competencia });
@@ -1282,7 +1321,8 @@ async function salvarLancamento(tx, f) {
       if (escopo === 'so-esta') {
         await store.update('transactions', tx.id, { description: campos.description, tag_id: campos.tag_id, ...extraCampo,
           ...('extraordinario_cents' in campos ? { extraordinario_cents: campos.extraordinario_cents } : {}),
-          amount_cents: estorno ? -valor : valor, competence_date: competencia });
+          amount_cents: estorno ? -valor : valor, competence_date: competencia,
+          ...('minha_parte_cents' in campos ? { minha_parte_cents: campos.minha_parte_cents } : {}) });
       } else {
         const irmas = (await store.list('transactions', { owner_id: state.user.id }))
           .filter((t) => t.installment_group === tx.installment_group);
@@ -1306,6 +1346,43 @@ async function salvarLancamento(tx, f) {
   if (ok) { fecharModal(); avisar(tx ? 'Lançamento atualizado' : 'Lançamento salvo'); await router.go('mes'); }
 }
 
+// Registra uma devolução (reembolso) ligada à compra: vira um gasto negativo na tag da compra.
+function abrirDevolucao(tx) {
+  const pendente = aReceberCents(tx, mesDados.devolucoes || []);
+  const nome = tx.description || TIPOS[tx.kind];
+  abrirModal(`
+    <div class="topo"><h2>Registrar devolução</h2>
+      <button class="btn-icone" id="dev-fechar" aria-label="Fechar"><i class="ti ti-x"></i></button></div>
+    <p class="suave">“${esc(nome)}” · falta devolver ${num(pendente)}</p>
+    <input class="valor-grande" id="dev-valor" data-moeda inputmode="numeric" value="${mascaraDigitos(String(pendente))}" aria-label="Valor devolvido">
+    <label class="campo"><span>Descrição</span><input id="dev-desc" value="${esc('Devolução: ' + nome)}"></label>
+    <label class="campo"><span>Data em que voltou</span><input id="dev-data" type="date" value="${todayISO()}"></label>
+    <div class="erro" id="dev-erro" role="alert"></div>
+    <div class="rodape-modal"><button class="btn" id="dev-cancelar">Cancelar</button>
+      <button class="btn btn-principal" id="dev-salvar">Salvar</button></div>`, (m) => {
+    ligarMascaras(m);
+    $('#dev-fechar', m).addEventListener('click', fecharModal);
+    $('#dev-cancelar', m).addEventListener('click', fecharModal);
+    $('#dev-salvar', m).addEventListener('click', async () => {
+      const erro = $('#dev-erro', m);
+      const valor = parseBRL($('#dev-valor', m).value);
+      const data = $('#dev-data', m).value;
+      if (!valor || valor <= 0) { erro.textContent = 'Informe um valor maior que zero, como 48,90.'; return; }
+      if (valor > pendente) { erro.textContent = `Essa devolução passa do que falta (${formatBRL(pendente)}).`; return; }
+      if (!data) { erro.textContent = 'Informe a data em que voltou.'; return; }
+      const btn = $('#dev-salvar', m);
+      btn.disabled = true;
+      const ok = await tentar(async () => {
+        await store.insert('transactions', { kind: 'gasto', amount_cents: -valor, description: $('#dev-desc', m).value.trim() || 'Devolução',
+          tag_id: tx.tag_id, payment: null, purchase_date: data, competence_date: data, reembolso_de: tx.id });
+        return true;
+      });
+      btn.disabled = false;
+      if (ok) { fecharModal(); avisar('Devolução registrada'); await router.go('mes'); }
+    });
+  });
+}
+
 function confirmarExclusao(tx) {
   const grupo = tx.installment_group && tx.installment_total > 1;
   const rec = !!tx.recurrence_id;
@@ -1319,6 +1396,7 @@ function confirmarExclusao(tx) {
          <div class="rodape-modal"><button class="btn" id="excluir-cancelar">Cancelar</button>
          <button class="btn btn-principal" id="excluir-pular">Pular este mês</button></div>`
       : `<p>Excluir “${esc(tx.description || TIPOS[tx.kind])}” de ${num(tx.amount_cents)}?</p>
+         ${(mesDados.devolucoes || []).some((d) => d.reembolso_de === tx.id) ? '<p class="suave">Também apaga as devoluções ligadas a esta compra.</p>' : ''}
          <div class="rodape-modal"><button class="btn" id="excluir-cancelar">Cancelar</button>
          <button class="btn btn-principal" id="excluir-confirmar">Excluir</button></div>`;
   abrirModal(`<div class="topo"><h2>Excluir lançamento</h2>

@@ -135,3 +135,12 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
 - Mudar mês ou ano nos Dashboards também muda o mês da tela Mês.
 - Importar na conta da Denise um backup antigo feito pela conta do Matheus falha nas tags (o id já existe, mas é dele).
 - O CSV não protege contra fórmulas (descrições que começam com =, +, - ou @).
+
+## Ajustes de 30/11 — reembolsos
+- **Devolução é um gasto negativo ligado à compra** (`reembolso_de`), na tag e subtag da compra. Nunca vira receita nem cai em tag vazia.
+- **Conta o que voltou, na data em que voltou** (no cartão, a data do estorno). Enquanto não volta, a pendência continua contando como gasto na compra.
+- **"Minha parte"** (vazia = a compra inteira é minha): "Reembolsos a receber" = total − minha parte − devolvido. É só informação; não muda gasto nem saldo.
+- **Parcelado:** a minha parte é dividida entre as parcelas, como o extraordinário. Cada devolução fica ligada à parcela em que foi registrada, então a pendência é por parcela.
+- **Cartão "Reembolsos a receber"** fica dentro de "Saldo atual" no mês atual, e na linha de "Livre planejado" nos outros meses. Conta só as compras do mês mostrado.
+- **Apagar a compra apaga as devoluções ligadas** (cascata no banco). A tela avisa antes.
+- **Estorno antigo** (negativo sem vínculo) continua aparecendo como antes, só ao editar.

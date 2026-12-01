@@ -337,3 +337,23 @@ test('lembrete: no iPhone, só funciona com o app instalado na Tela de Início',
 test('lembrete: chave pública em base64url vira bytes', () => {
   deq(Array.from(R.deb64url('AQID_-8')), [1, 2, 3, 255, 239]);
 });
+
+test('reembolso: falta devolver = total − minha parte − devolvido', () => {
+  const compra = { id: 'c1', kind: 'gasto', amount_cents: 10000, minha_parte_cents: 2500 };
+  const devolucoes = [{ reembolso_de: 'c1', kind: 'gasto', amount_cents: -5000 }];
+  assert.equal(R.aReceberCents(compra, devolucoes), 2500);
+  assert.equal(R.aReceberCents(compra, [...devolucoes, { reembolso_de: 'c1', amount_cents: -2500 }]), 0);
+});
+test('reembolso: minha parte vazia = a compra inteira é minha, nada a receber', () => {
+  const compra = { id: 'c2', kind: 'gasto', amount_cents: 8000, minha_parte_cents: null };
+  assert.equal(R.aReceberCents(compra, []), 0);
+  assert.equal(R.aReceberCents({ ...compra, minha_parte_cents: 2000 }, []), 6000);
+});
+test('reembolso: devolução e receita não entram em "a receber"', () => {
+  assert.equal(R.aReceberCents({ id: 'd', kind: 'gasto', amount_cents: -5000, reembolso_de: 'c1' }, []), 0);
+  assert.equal(R.aReceberCents({ id: 'r', kind: 'receita', amount_cents: 5000 }, []), 0);
+});
+test('reembolso: devolução maior que o pendente não deixa a conta negativa', () => {
+  const compra = { id: 'c3', kind: 'gasto', amount_cents: 1000, minha_parte_cents: 0 };
+  assert.equal(R.aReceberCents(compra, [{ reembolso_de: 'c3', amount_cents: -1500 }]), 0);
+});
