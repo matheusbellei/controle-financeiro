@@ -72,29 +72,133 @@ class MinhaParteNoFormulario(UITest):
     def t(self, sel):
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
+    def test_campo_so_aparece_ao_marcar_e_sugere_metade(self):
+        p = self.page
+        p.click('#novo-lancamento')
+        self.assertTrue(p.is_hidden('#campo-minha'))
+        p.fill('#lanc-valor', '100,00')
+        p.check('#lanc-dividido')
+        self.assertTrue(p.is_visible('#campo-minha'))
+        self.assertEqual(p.input_value('#lanc-minha').replace('\xa0', ' '), '50,00')
+        self.assertIn('Você fica com R$ 50,00 · vão te devolver R$ 50,00', self.t('#lanc-minha-resumo'))
+
+    def test_atalho_nada_e_resumo_ao_digitar(self):
+        p = self.page
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.check('#lanc-dividido')
+        p.click('[data-minha="nada"]')
+        self.assertIn('vão te devolver R$ 100,00', self.t('#lanc-minha-resumo'))
+        p.fill('#lanc-minha', '25,00')
+        self.assertIn('Você fica com R$ 25,00 · vão te devolver R$ 75,00', self.t('#lanc-minha-resumo'))
+
     def test_minha_parte_entra_no_banco(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Minecraft')
-        p.fill('#lanc-minha', '25,00'); p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
+        p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
+        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         rows = [r for r in self.db('transactions') if r.get('description') == 'Minecraft']
         self.assertEqual((rows[0]['amount_cents'], rows[0]['minha_parte_cents']), (10000, 2500))
+
+    def test_desmarcado_nao_grava_minha_parte(self):
+        p = self.page
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Sozinho')
+        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
+        rows = [r for r in self.db('transactions') if r.get('description') == 'Sozinho']
+        self.assertIsNone(rows[0].get('minha_parte_cents'))
 
     def test_minha_parte_nao_pode_passar_do_valor(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
-        p.fill('#lanc-minha', '150,00'); p.click('#lanc-salvar')
+        p.check('#lanc-dividido'); p.fill('#lanc-minha', '150,00'); p.click('#lanc-salvar')
         self.assertIn('entre R$ 0,00 e o valor', self.t('#lanc-erro'))
+
+    def test_marcado_e_vazio_pede_o_valor(self):
+        p = self.page
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
+        p.check('#lanc-dividido'); p.fill('#lanc-minha', ''); p.click('#lanc-salvar')
+        self.assertIn('Informe quanto é seu', self.t('#lanc-erro'))
 
     def test_parcelado_divide_minha_parte_entre_as_parcelas(self):
         p = self.page
         p.click('#novo-lancamento'); p.click('[data-pag="credito"]')
         p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Mouse')
-        p.select_option('#lanc-parcelas', '2'); p.fill('#lanc-minha', '25,00')
+        p.select_option('#lanc-parcelas', '2'); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         rows = [r for r in self.db('transactions') if r.get('description') == 'Mouse']
         self.assertEqual(sorted(r['minha_parte_cents'] for r in rows), [1250, 1250])
 
+    def test_editar_compra_dividida_abre_marcado_e_desmarcar_limpa(self):
+        p = self.page
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Jogo')
+        p.check('#lanc-dividido'); p.fill('#lanc-minha', '30,00')
+        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
+        p.click('.item:has(.desc:text-is("Jogo")) .editar')
+        self.assertTrue(p.is_checked('#lanc-dividido'))
+        self.assertEqual(p.input_value('#lanc-minha').replace('\xa0', ' '), '30,00')
+        p.uncheck('#lanc-dividido'); p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
+        rows = [r for r in self.db('transactions') if r.get('description') == 'Jogo']
+        self.assertIsNone(rows[0].get('minha_parte_cents'))
+
     def test_estorno_antigo_nao_aparece_para_lancamento_novo(self):
         self.page.click('#novo-lancamento')
         self.assertTrue(self.page.is_hidden('#campo-estorno'))
-        self.assertTrue(self.page.is_visible('#campo-minha'))
+        self.assertTrue(self.page.is_visible('#campo-dividido'))
+
+
+class TelaReembolsosAReceber(UITest):
+    def preparar(self):
+        self.login()
+        b = dict(owner_id='u1', payment='credito', kind='gasto')
+        self.seed('transactions', [
+            dict(b, id='c1', amount_cents=10000, minha_parte_cents=2500, description='Minecraft', purchase_date='2026-10-05', competence_date='2026-11-10'),
+            dict(b, id='d1', amount_cents=-5000, description='Devolução: Minecraft', purchase_date='2026-11-10', competence_date='2026-11-10', payment=None, reembolso_de='c1'),
+            dict(b, id='c2', amount_cents=4000, minha_parte_cents=4000, description='Tudo meu', purchase_date='2026-11-02', competence_date='2026-11-02'),
+        ])
+        self.page.reload(); self.pronto()
+
+    def t(self, sel):
+        return self.page.inner_text(sel).replace('\xa0', ' ')
+
+    def test_menu_leva_a_tela_com_o_que_falta_de_qualquer_mes(self):
+        self.preparar()
+        self.page.click('#menu-botao'); self.page.click('#menu [data-tela="reembolsos"]')
+        self.page.wait_for_selector('#reemb-total')
+        self.assertIn('R$ 25,00', self.t('#reemb-total'))
+        itens = self.page.locator('#reemb-lista .item')
+        self.assertEqual(itens.count(), 1)
+        txt = itens.first.inner_text().replace('\xa0', ' ')
+        self.assertIn('Minecraft', txt); self.assertIn('falta R$ 25,00', txt); self.assertIn('devolvido R$ 50,00', txt)
+
+    def test_registrar_devolucao_na_tela_e_ela_esvazia(self):
+        self.preparar()
+        self.page.click('#menu-botao'); self.page.click('#menu [data-tela="reembolsos"]')
+        self.page.click('#reemb-lista .devolver')
+        self.page.fill('#dev-valor', '25,00'); self.page.click('#dev-salvar')
+        self.page.wait_for_selector('#reemb-lista', state='detached')
+        self.assertIn('R$ 0,00', self.t('#reemb-total'))
+        self.assertIn('Nada a receber', self.t('#tela-reembolsos'))
+
+    def test_linha_do_saldo_atual_leva_para_a_tela(self):
+        self.login()
+        self.seed('transactions', [dict(owner_id='u1', kind='gasto', payment='pix', amount_cents=10000, minha_parte_cents=2500,
+                                        description='Jogo', purchase_date='2026-11-02', competence_date='2026-11-02')])
+        self.page.reload(); self.pronto()
+        self.page.click('#resumo-a-receber')
+        self.page.wait_for_selector('#reemb-total')
+        self.assertIn('R$ 75,00', self.t('#reemb-total'))
+
+
+class DevolucaoNoCartao(UITest):
+    def test_estorno_no_cartao_cai_na_fatura(self):
+        self.login()
+        self.seed('transactions', [dict(owner_id='u1', id='c1', kind='gasto', payment='credito', amount_cents=11851, minha_parte_cents=0,
+                                        description='Cobrança', purchase_date='2026-10-25', competence_date='2026-11-10')])
+        self.page.reload(); self.pronto()
+        self.page.click('.item .devolver')
+        self.assertTrue(self.page.is_hidden('#dev-fatura-campo'))
+        self.page.click('[data-como="cartao"]')
+        self.page.fill('#dev-data', '2026-11-27')
+        self.page.dispatch_event('#dev-data', 'input')
+        self.assertEqual(self.page.input_value('#dev-fatura'), '2026-12-10')
+        self.page.click('#dev-salvar'); self.page.wait_for_selector('#dev-salvar', state='detached')
+        d = [r for r in self.db('transactions') if r.get('reembolso_de') == 'c1'][0]
+        self.assertEqual((d['payment'], d['competence_date'], d['purchase_date']), ('credito', '2026-12-10', '2026-11-27'))

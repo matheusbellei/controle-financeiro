@@ -144,3 +144,7 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
 - **Cartão "Reembolsos a receber"** fica dentro de "Saldo atual" no mês atual, e na linha de "Livre planejado" nos outros meses. Conta só as compras do mês mostrado.
 - **Apagar a compra apaga as devoluções ligadas** (cascata no banco). A tela avisa antes.
 - **Estorno antigo** (negativo sem vínculo) continua aparecendo como antes, só ao editar.
+- **Formulário (01/12):** "Minha parte" saiu do campo solto. Agora há o checkbox "Parte disso é de outra pessoa", e o campo "Quanto é seu?" só abre ao marcar. Vem com metade sugerida (acompanha o valor até você mexer), atalhos "Metade" e "Nada, é tudo dela", e o resumo "Você fica com R$ X · vão te devolver R$ Y". Marcado e vazio não salva. Desmarcar ao editar limpa a divisão.
+- **Tela "Reembolsos a receber" (01/12):** item no menu, com tudo o que falta voltar de qualquer mês (compras com minha parte menor que o total), o total e o botão "Registrar devolução" em cada uma. A linha em "Saldo atual" abre essa tela ao tocar. É só controle: não muda gasto nem saldo.
+
+- **Devolução no cartão (01/12):** "Registrar devolução" pergunta "Como voltou?": Pix/dinheiro (conta na data em que voltou) ou Estorno no cartão (cai na fatura, que vem sugerida pela regra do dia 10). Assim o estorno abate a fatura certa, como no banco.
