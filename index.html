@@ -88,6 +88,28 @@ button { cursor: pointer; }
 .chip { border: none; background: var(--latte); color: var(--texto); border-radius: 999px; padding: 6px 12px; font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
 .chip.ativo { background: var(--chip-ativo); color: var(--sobre-barra); }
 .chip .ti { font-size: 15px; vertical-align: 0; }
+.campo select[data-melhorado], .campo input[data-melhorado] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.campo:has([data-melhorado]) { position: relative; }
+.chips-tag { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.chip-tag { border: 1px solid var(--cor, var(--linha)); background: color-mix(in srgb, var(--cor, var(--latte)) 20%, transparent); color: var(--texto); border-radius: 999px; padding: 6px 11px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.chip-tag.ativo { background: var(--cor, var(--chip-ativo)); color: var(--sobre-cor, var(--sobre-barra)); font-weight: 500; }
+.chip-tag .ti { font-size: 15px; }
+.data-btn { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: 10px; padding: 11px 12px; font-size: 15px; margin-top: 4px; }
+.data-btn .vazio { color: var(--texto-suave); }
+.cal { border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 10px; margin-top: 6px; }
+.cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
+.cal-topo span::first-letter { text-transform: uppercase; }
+.cal-topo button, .cal-rodape button { border: none; background: none; color: var(--texto); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+.cal-rodape { display: flex; justify-content: space-between; margin-top: 6px; }
+.cal-rodape button { color: var(--mocha); font-weight: 500; }
+.cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
+.cal-grade.meses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.cal-grade .sem { font-size: 11px; color: var(--texto-suave); padding: 4px 0; }
+.cal-grade button { border: none; background: none; color: var(--texto); border-radius: 999px; padding: 8px 0; font-size: 14px; }
+.cal-grade.meses button { border-radius: 10px; padding: 12px 0; text-transform: capitalize; }
+.cal-grade button.fora { color: var(--texto-suave); opacity: .55; }
+.cal-grade button.hoje { box-shadow: inset 0 0 0 1px var(--caramelo); }
+.cal-grade button.ativo { background: var(--chip-ativo); color: var(--sobre-barra); font-weight: 500; }
 .cartao { background: var(--espuma); border-radius: var(--raio); padding: 14px; }
 .vazio { text-align: center; color: var(--texto-suave); padding: 28px 12px; }
 .suave { color: var(--texto-suave); font-size: 13px; }
@@ -735,6 +757,95 @@ function ligarMascara(input) {
 }
 function ligarMascaras(root) { $$('input[data-moeda]', root).forEach(ligarMascara); }
 
+// ---------- campos mais bonitos: tags coloridas e calendário próprio ----------
+// O <select> e o <input type=date|month> continuam existindo (escondidos) e são a fonte da verdade;
+// os chips e o calendário só leem e escrevem neles.
+function corTextoSobre(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '#fff';
+  const n = parseInt(m[1], 16), l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return l > 0.62 ? '#2b1a10' : '#fff';
+}
+function melhorarSelectTag(sel) {
+  sel.dataset.melhorado = '1';
+  const caixa = document.createElement('div'); caixa.className = 'chips-tag';
+  sel.insertAdjacentElement('afterend', caixa);
+  const desenhar = () => {
+    caixa.innerHTML = '';
+    for (const o of sel.options) {
+      const t = tagPorId(o.value);
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'chip-tag' + (o.value === sel.value ? ' ativo' : '');
+      if (t && t.color) { b.style.setProperty('--cor', t.color); b.style.setProperty('--sobre-cor', corTextoSobre(t.color)); }
+      const icone = o.value === NOVA ? 'plus' : (t && t.icon) || null;
+      b.innerHTML = (icone ? `<i class="ti ti-${esc(icone)}" aria-hidden="true"></i>` : '') + esc(o.textContent);
+      b.addEventListener('click', (ev) => { ev.preventDefault(); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+      caixa.appendChild(b);
+    }
+  };
+  sel.addEventListener('change', desenhar);
+  new MutationObserver(desenhar).observe(sel, { childList: true });
+  desenhar();
+}
+const MESES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const DIAS_PT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+function melhorarData(inp) {
+  const mensal = inp.type === 'month';
+  inp.dataset.melhorado = '1';
+  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const rotulo = inp.closest('label');
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'data-btn';
+  const painel = document.createElement('div'); painel.hidden = true;
+  inp.insertAdjacentElement('afterend', btn); btn.insertAdjacentElement('afterend', painel);
+  if (rotulo) rotulo.addEventListener('click', (ev) => { if (ev.target === rotulo || ev.target.tagName === 'SPAN') ev.preventDefault(); });
+  const atual = () => desc.get.call(inp);
+  const texto = () => {
+    const v = atual(); if (!v) return '<span class="vazio">Escolher…</span>';
+    const [a, m, d] = v.split('-').map(Number);
+    return mensal ? `${MESES_PT[m - 1]} de ${a}` : `${DIAS_PT[new Date(a, m - 1, d).getDay()]}, ${String(d).padStart(2, '0')} de ${MESES_PT[m - 1].slice(0, 3)}. de ${a}`;
+  };
+  const refresh = () => { btn.innerHTML = `<span>${texto()}</span><i class="ti ti-calendar" aria-hidden="true"></i>`; };
+  Object.defineProperty(inp, 'value', { get() { return desc.get.call(this); }, set(v) { desc.set.call(this, v); refresh(); }, configurable: true });
+  const gravar = (v) => { desc.set.call(inp, v); refresh(); painel.hidden = true; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); };
+  const dois = (n) => String(n).padStart(2, '0');
+  let ano, mes;
+  const desenhar = () => {
+    const v = atual(), hoje = todayISO();
+    const opcional = ['meta-prazo', 'filtro-de', 'filtro-ate'].includes(inp.id);
+    let html;
+    if (mensal) {
+      html = `<div class="cal-topo"><button type="button" data-n="-1" aria-label="Ano anterior">‹</button><span>${ano}</span><button type="button" data-n="1" aria-label="Próximo ano">›</button></div>
+        <div class="cal-grade meses">${MESES_PT.map((n, i) => { const iso = `${ano}-${dois(i + 1)}`; return `<button type="button" data-v="${iso}" class="${v && v.slice(0, 7) === iso ? 'ativo' : ''} ${hoje.slice(0, 7) === iso ? 'hoje' : ''}">${n.slice(0, 3)}</button>`; }).join('')}</div>`;
+    } else {
+      const primeiro = new Date(ano, mes - 1, 1).getDay(), dias = new Date(ano, mes, 0).getDate(), antes = new Date(ano, mes - 1, 0).getDate();
+      let cel = '';
+      for (let i = 0; i < primeiro; i++) cel += `<span></span>`;
+      for (let d = 1; d <= dias; d++) { const iso = `${ano}-${dois(mes)}-${dois(d)}`; cel += `<button type="button" data-v="${iso}" class="${v === iso ? 'ativo' : ''} ${hoje === iso ? 'hoje' : ''}">${d}</button>`; }
+      html = `<div class="cal-topo"><button type="button" data-n="-1" aria-label="Mês anterior">‹</button><span>${MESES_PT[mes - 1]} de ${ano}</span><button type="button" data-n="1" aria-label="Próximo mês">›</button></div>
+        <div class="cal-grade">${DIAS_PT.map((x) => `<span class="sem">${x}</span>`).join('')}${cel}</div>`;
+    }
+    painel.innerHTML = `<div class="cal">${html}<div class="cal-rodape"><button type="button" data-limpar ${opcional ? '' : 'hidden'}>Limpar</button><button type="button" data-hoje>${mensal ? 'Este mês' : 'Hoje'}</button></div></div>`;
+    $$('[data-n]', painel).forEach((b) => b.addEventListener('click', () => {
+      const n = Number(b.dataset.n);
+      if (mensal) ano += n; else { mes += n; if (mes < 1) { mes = 12; ano--; } if (mes > 12) { mes = 1; ano++; } }
+      desenhar();
+    }));
+    $$('[data-v]', painel).forEach((b) => b.addEventListener('click', () => gravar(b.dataset.v)));
+    $('[data-hoje]', painel).addEventListener('click', () => gravar(mensal ? todayISO().slice(0, 7) : todayISO()));
+    $('[data-limpar]', painel).addEventListener('click', () => gravar(''));
+  };
+  btn.addEventListener('click', () => {
+    if (!painel.hidden) { painel.hidden = true; return; }
+    const base = atual() || todayISO(); [ano, mes] = base.split('-').map(Number);
+    desenhar(); painel.hidden = false;
+  });
+  refresh();
+}
+function melhorarCampos(raiz) {
+  $$('select[data-chips]:not([data-melhorado])', raiz).forEach(melhorarSelectTag);
+  $$('input[type="date"]:not([data-melhorado]), input[type="month"]:not([data-melhorado])', raiz).forEach(melhorarData);
+}
+{ const m = document.getElementById('modal'); if (m) new MutationObserver(() => melhorarCampos(m)).observe(m, { childList: true, subtree: true }); }
+
 function abrirModal(html, aoMontar) {
   $('#modal').innerHTML = html;
   $('#modal-fundo').hidden = false;
@@ -830,8 +941,8 @@ function opcoesTagsHTML(mae) {
 function seletorTagHTML(p, selecionada) {
   const sel = tagPorId(selecionada);
   const mae = sel ? (sel.parent_id || sel.id) : '';
-  return `<label class="campo"><span>Tag</span><select id="${p}-tag">${opcoesTagsHTML(mae)}</select></label>
-    <label class="campo" id="campo-${p}-subtag" hidden><span>Subtag</span><select id="${p}-subtag"></select></label>`;
+  return `<label class="campo"><span>Tag</span><select id="${p}-tag" data-chips>${opcoesTagsHTML(mae)}</select></label>
+    <label class="campo" id="campo-${p}-subtag" hidden><span>Subtag</span><select id="${p}-subtag" data-chips></select></label>`;
 }
 // Seletor de tag em dois passos. "+ Nova tag…" e "+ Nova subtag…" criam ali mesmo, sem sair do formulário.
 function ligarSeletorTag(m, p, selecionada) {
@@ -1025,6 +1136,7 @@ TELAS.mes = async function (el) {
   $('#mes-anterior', el).addEventListener('click', () => { mudarMes(-1); router.go('mes'); });
   $('#mes-seguinte', el).addEventListener('click', () => { mudarMes(1); router.go('mes'); });
   ligarMascaras(el);
+  melhorarCampos(el);
   for (const id of ['#busca-mes', '#filtro-subtag', '#filtro-pag', '#ordem-mes', '#filtro-de', '#filtro-ate', '#filtro-min', '#filtro-max']) {
     $(id, el).addEventListener('input', desenharListaMes);
   }
@@ -1132,6 +1244,20 @@ function itemHTML(t) {
 
 // ---------- novo lançamento / edição ----------
 function abrirLancamento(tx = null) {
+  if (tx && tx.reembolso_de) {
+    // Devolução: tela simples (valor, como voltou, data), a mesma do "Registrar devolução".
+    (async () => {
+      let compra = (mesDados.todos || []).find((t) => t.id === tx.reembolso_de);
+      let devs = mesDados.devolucoes || [];
+      if (!compra) { const todas = filtrarDono(await store.list('transactions')); compra = todas.find((t) => t.id === tx.reembolso_de); devs = todas.filter((t) => t.reembolso_de); }
+      if (compra) abrirDevolucao(compra, devs, 'mes', tx);
+      else abrirLancamentoCompleto(tx);
+    })();
+    return;
+  }
+  abrirLancamentoCompleto(tx);
+}
+function abrirLancamentoCompleto(tx = null) {
   const editando = !!tx;
   const dividido = !!(tx && tx.minha_parte_cents != null && tx.minha_parte_cents < Math.abs(tx.amount_cents));
   const grupo = editando && tx.installment_group && tx.installment_total > 1;
@@ -1385,25 +1511,27 @@ async function salvarLancamento(tx, f) {
 }
 
 // Registra uma devolução (reembolso) ligada à compra: vira um gasto negativo na tag da compra.
-function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara = 'mes') {
-  const pendente = aReceberCents(tx, devolucoes);
+function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara = 'mes', editando = null) {
+  const pendente = aReceberCents(tx, devolucoes) + (editando ? Math.abs(editando.amount_cents) : 0);
+  const comoInicial = editando ? (editando.payment === 'credito' ? 'cartao' : editando.payment === 'dinheiro' ? 'dinheiro' : 'pix') : 'pix';
   const nome = tx.description || TIPOS[tx.kind];
   abrirModal(`
-    <div class="topo"><h2>Registrar devolução</h2>
+    <div class="topo"><h2>${editando ? 'Editar devolução' : 'Registrar devolução'}</h2>
       <button class="btn-icone" id="dev-fechar" aria-label="Fechar"><i class="ti ti-x"></i></button></div>
     <p class="suave">“${esc(nome)}” · falta devolver ${num(pendente)}</p>
-    <input class="valor-grande" id="dev-valor" data-moeda inputmode="numeric" value="${mascaraDigitos(String(pendente))}" aria-label="Valor devolvido">
-    <label class="campo"><span>Descrição</span><input id="dev-desc" value="${esc('Devolução: ' + nome)}"></label>
+    <input class="valor-grande" id="dev-valor" data-moeda inputmode="numeric" value="${mascaraDigitos(String(editando ? Math.abs(editando.amount_cents) : pendente))}" aria-label="Valor devolvido">
+    <label class="campo"><span>Descrição</span><input id="dev-desc" value="${esc(editando ? editando.description : 'Devolução: ' + nome)}"></label>
     <div class="campo"><span>Como voltou?</span><div class="chips">
-      <button type="button" class="chip ativo" data-como="pix">Pix / dinheiro</button>
+      <button type="button" class="chip" data-como="pix">Pix</button>
+      <button type="button" class="chip" data-como="dinheiro">Dinheiro</button>
       <button type="button" class="chip" data-como="cartao">Estorno no cartão</button></div></div>
-    <label class="campo"><span id="dev-data-rotulo">Data em que voltou</span><input id="dev-data" type="date" value="${todayISO()}"></label>
-    <label class="campo" id="dev-fatura-campo" hidden><span>Cai na fatura do cartão em</span><input id="dev-fatura" type="date"></label>
+    <label class="campo"><span id="dev-data-rotulo">Data em que voltou</span><input id="dev-data" type="date" value="${editando ? editando.purchase_date : todayISO()}"></label>
+    <label class="campo" id="dev-fatura-campo" hidden><span>Cai na fatura do cartão em</span><input id="dev-fatura" type="date" value="${editando && editando.payment === 'credito' ? editando.competence_date : ''}"></label>
     <div class="erro" id="dev-erro" role="alert"></div>
     <div class="rodape-modal"><button class="btn" id="dev-cancelar">Cancelar</button>
       <button class="btn btn-principal" id="dev-salvar">Salvar</button></div>`, (m) => {
     ligarMascaras(m);
-    let como = 'pix', faturaManual = false;
+    let como = comoInicial, faturaManual = !!(editando && editando.payment === 'credito');
     const sugerirFatura = () => { if (!faturaManual && $('#dev-data', m).value) $('#dev-fatura', m).value = competenceDate($('#dev-data', m).value, 'credito'); };
     const atualizarComo = () => {
       $$('[data-como]', m).forEach((b) => b.classList.toggle('ativo', b.dataset.como === como));
@@ -1414,6 +1542,7 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
     $$('[data-como]', m).forEach((b) => b.addEventListener('click', () => { como = b.dataset.como; atualizarComo(); }));
     $('#dev-data', m).addEventListener('input', sugerirFatura);
     $('#dev-fatura', m).addEventListener('input', () => { faturaManual = true; });
+    atualizarComo();
     $('#dev-fechar', m).addEventListener('click', fecharModal);
     $('#dev-cancelar', m).addEventListener('click', fecharModal);
     $('#dev-salvar', m).addEventListener('click', async () => {
@@ -1429,12 +1558,13 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
       const btn = $('#dev-salvar', m);
       btn.disabled = true;
       const ok = await tentar(async () => {
-        await store.insert('transactions', { kind: 'gasto', amount_cents: -valor, description: $('#dev-desc', m).value.trim() || 'Devolução',
-          tag_id: tx.tag_id, payment: como === 'cartao' ? 'credito' : null, purchase_date: data, competence_date: fatura || data, reembolso_de: tx.id });
+        const campos = { kind: 'gasto', amount_cents: -valor, description: $('#dev-desc', m).value.trim() || 'Devolução',
+          tag_id: tx.tag_id, payment: como === 'cartao' ? 'credito' : como, purchase_date: data, competence_date: fatura || data, reembolso_de: tx.id };
+        if (editando) await store.update('transactions', editando.id, campos); else await store.insert('transactions', campos);
         return true;
       });
       btn.disabled = false;
-      if (ok) { fecharModal(); avisar('Devolução registrada'); await router.go(voltarPara); }
+      if (ok) { fecharModal(); avisar(editando ? 'Devolução salva' : 'Devolução registrada'); await router.go(voltarPara); }
     });
   });
 }
