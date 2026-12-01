@@ -148,3 +148,5 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
 - **Tela "Reembolsos a receber" (01/12):** item no menu, com tudo o que falta voltar de qualquer mês (compras com minha parte menor que o total), o total e o botão "Registrar devolução" em cada uma. A linha em "Saldo atual" abre essa tela ao tocar. É só controle: não muda gasto nem saldo.
 
 - **Devolução no cartão (01/12):** "Registrar devolução" pergunta "Como voltou?": Pix/dinheiro (conta na data em que voltou) ou Estorno no cartão (cai na fatura, que vem sugerida pela regra do dia 10). Assim o estorno abate a fatura certa, como no banco.
+- **Campos mais bonitos (01/12):** tag e subtag viram chips coloridos (cor e ícone da tag; o escolhido fica cheio). Datas e meses usam calendário próprio, no tema do app, em vez do seletor do navegador (lançamento, fatura, devolução, filtros, meta, recorrente). O `<select>`/`<input>` original continua escondido como fonte do valor.
+- **Editar devolução (01/12):** na lista, o lápis de uma devolução abre a mesma tela simples do "Registrar devolução", com Pix, Dinheiro ou Estorno no cartão.

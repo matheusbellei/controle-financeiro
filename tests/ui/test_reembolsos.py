@@ -202,3 +202,49 @@ class DevolucaoNoCartao(UITest):
         self.page.click('#dev-salvar'); self.page.wait_for_selector('#dev-salvar', state='detached')
         d = [r for r in self.db('transactions') if r.get('reembolso_de') == 'c1'][0]
         self.assertEqual((d['payment'], d['competence_date'], d['purchase_date']), ('credito', '2026-12-10', '2026-11-27'))
+
+
+class EditarDevolucaoESelecoes(UITest):
+    def preparar(self):
+        self.login()
+        b = dict(owner_id='u1', kind='gasto')
+        self.seed('transactions', [
+            dict(b, id='c1', payment='credito', amount_cents=10000, minha_parte_cents=2500, description='Jogo', purchase_date='2026-10-20', competence_date='2026-11-10'),
+            dict(b, id='d1', payment=None, amount_cents=-5000, description='Devolução: Jogo', purchase_date='2026-11-02', competence_date='2026-11-02', reembolso_de='c1'),
+        ])
+        self.page.reload(); self.pronto()
+
+    def test_editar_devolucao_abre_tela_simples_com_pix_dinheiro_cartao(self):
+        self.preparar(); p = self.page
+        p.click('.item:has(.desc:text-is("Devolução: Jogo")) .editar')
+        self.assertIn('Editar devolução', p.inner_text('#modal'))
+        self.assertEqual(p.locator('[data-como]').count(), 3)
+        p.click('[data-como="dinheiro"]'); p.fill('#dev-valor', '30,00'); p.click('#dev-salvar')
+        p.wait_for_selector('#dev-salvar', state='detached')
+        d = [r for r in self.db('transactions') if r['id'] == 'd1'][0]
+        self.assertEqual((d['amount_cents'], d['payment']), (-3000, 'dinheiro'))
+
+    def test_tags_aparecem_como_chips_e_escolher_um_preenche_o_select(self):
+        self.login(); self.page.reload(); self.pronto(); p = self.page
+        self.seed('tags', [dict(id='t1', owner_id='u1', name='Lazer', color='#E67E22', icon='mood-smile', archived=False, parent_id=None)])
+        p.reload(); self.pronto()
+        p.click('#novo-lancamento')
+        p.click('.chip-tag:has-text("Lazer")')
+        self.assertEqual(p.input_value('#lanc-tag'), 't1')
+        self.assertIn('ativo', p.get_attribute('.chip-tag:has-text("Lazer")', 'class'))
+
+    def test_calendario_proprio_grava_a_data(self):
+        self.login(); self.page.reload(); self.pronto(); p = self.page
+        p.click('#novo-lancamento')
+        p.click('#lanc-data ~ .data-btn')
+        p.click('.cal-grade button[data-v$="-15"]')
+        self.assertTrue(p.input_value('#lanc-data').endswith('-15'))
+        self.assertIn('15', p.inner_text('#lanc-data ~ .data-btn'))
+
+    def test_mes_da_meta_com_limpar(self):
+        self.login(); self.page.reload(); self.pronto(); p = self.page
+        p.click('#menu-botao'); p.click('#menu [data-tela="metas"]'); p.click('#meta-nova')
+        p.click('#meta-prazo ~ .data-btn'); p.click('.cal-grade.meses button >> nth=2')
+        self.assertRegex(p.input_value('#meta-prazo'), r'^\d{4}-03$')
+        p.click('#meta-prazo ~ .data-btn'); p.click('[data-limpar]')
+        self.assertEqual(p.input_value('#meta-prazo'), '')
