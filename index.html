@@ -790,7 +790,7 @@ function melhorarSelectTag(sel) {
       const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option');
       b.className = 'sel-op' + (o.value === sel.value ? ' ativo' : '');
       b.innerHTML = pilula(o) + (o.value === sel.value ? '<i class="ti ti-check" aria-hidden="true"></i>' : '');
-      b.addEventListener('click', (ev) => { ev.preventDefault(); lista.hidden = true; sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+      b.addEventListener('click', (ev) => { ev.preventDefault(); lista.hidden = true; sel.value = o.value; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); });
       lista.appendChild(b);
     }
   };
