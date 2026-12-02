@@ -224,14 +224,17 @@ class EditarDevolucaoESelecoes(UITest):
         d = [r for r in self.db('transactions') if r['id'] == 'd1'][0]
         self.assertEqual((d['amount_cents'], d['payment']), (-3000, 'dinheiro'))
 
-    def test_tags_aparecem_como_chips_e_escolher_um_preenche_o_select(self):
+    def test_tag_abre_lista_de_pilulas_e_escolher_preenche_o_select(self):
         self.login(); self.page.reload(); self.pronto(); p = self.page
         self.seed('tags', [dict(id='t1', owner_id='u1', name='Lazer', color='#E67E22', icon='mood-smile', archived=False, parent_id=None)])
         p.reload(); self.pronto()
         p.click('#novo-lancamento')
-        p.click('.chip-tag:has-text("Lazer")')
+        self.assertTrue(p.is_hidden('#lanc-tag ~ .sel-caixa .sel-lista'))
+        p.click('#lanc-tag ~ .sel-caixa .sel-btn')
+        p.click('#lanc-tag ~ .sel-caixa .sel-op:has-text("Lazer")')
         self.assertEqual(p.input_value('#lanc-tag'), 't1')
-        self.assertIn('ativo', p.get_attribute('.chip-tag:has-text("Lazer")', 'class'))
+        self.assertIn('Lazer', p.inner_text('#lanc-tag ~ .sel-caixa .sel-btn'))
+        self.assertTrue(p.is_hidden('#lanc-tag ~ .sel-caixa .sel-lista'))
 
     def test_calendario_proprio_grava_a_data(self):
         self.login(); self.page.reload(); self.pronto(); p = self.page

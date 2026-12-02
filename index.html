@@ -90,10 +90,15 @@ button { cursor: pointer; }
 .chip .ti { font-size: 15px; vertical-align: 0; }
 .campo select[data-melhorado], .campo input[data-melhorado] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .campo:has([data-melhorado]) { position: relative; }
-.chips-tag { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.chip-tag { border: 1px solid var(--cor, var(--linha)); background: color-mix(in srgb, var(--cor, var(--latte)) 20%, transparent); color: var(--texto); border-radius: 999px; padding: 6px 11px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
-.chip-tag.ativo { background: var(--cor, var(--chip-ativo)); color: var(--sobre-cor, var(--sobre-barra)); font-weight: 500; }
-.chip-tag .ti { font-size: 15px; }
+.sel-caixa { position: relative; margin-top: 4px; }
+.sel-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: 10px; padding: 8px 12px; min-height: 44px; font-size: 15px; text-align: left; }
+.sel-lista { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 264px; overflow-y: auto; background: var(--espuma); border: 1px solid var(--linha); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+.sel-op { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: none; background: none; color: var(--texto); border-radius: 8px; padding: 6px 8px; text-align: left; font-size: 14px; }
+.sel-op:hover, .sel-op.ativo { background: var(--latte); }
+.sel-op.ativo .pilula { font-weight: 600; }
+.pilula { display: inline-flex; align-items: center; gap: 6px; background: var(--cor, var(--latte)); color: var(--sobre-cor, var(--texto)); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.pilula .ti { font-size: 15px; }
+.sel-simples { display: inline-flex; align-items: center; gap: 6px; padding: 5px 4px; }
 .data-btn { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: 10px; padding: 11px 12px; font-size: 15px; margin-top: 4px; }
 .data-btn .vazio { color: var(--texto-suave); }
 .cal { border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 10px; margin-top: 6px; }
@@ -767,21 +772,31 @@ function corTextoSobre(hex) {
 }
 function melhorarSelectTag(sel) {
   sel.dataset.melhorado = '1';
-  const caixa = document.createElement('div'); caixa.className = 'chips-tag';
-  sel.insertAdjacentElement('afterend', caixa);
+  const caixa = document.createElement('div'); caixa.className = 'sel-caixa';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'sel-btn';
+  const lista = document.createElement('div'); lista.className = 'sel-lista'; lista.hidden = true; lista.setAttribute('role', 'listbox');
+  caixa.append(btn, lista); sel.insertAdjacentElement('afterend', caixa);
+  const pilula = (o) => {
+    const t = tagPorId(o.value);
+    if (!t) return o.value === NOVA ? `<span class="sel-simples"><i class="ti ti-plus" aria-hidden="true"></i>${esc(o.textContent.replace(/^\+\s*/, ''))}</span>` : `<span class="sel-simples">${esc(o.textContent)}</span>`;
+    const cor = t.color ? `style="--cor:${esc(t.color)}; --sobre-cor:${corTextoSobre(t.color)}"` : '';
+    return `<span class="pilula" ${cor}>${t.icon ? `<i class="ti ti-${esc(t.icon)}" aria-hidden="true"></i>` : ''}${esc(o.textContent)}</span>`;
+  };
   const desenhar = () => {
-    caixa.innerHTML = '';
+    const atual = sel.options[sel.selectedIndex];
+    btn.innerHTML = `${atual ? pilula(atual) : ''}<i class="ti ti-chevron-down" aria-hidden="true"></i>`;
+    lista.innerHTML = '';
     for (const o of sel.options) {
-      const t = tagPorId(o.value);
-      const b = document.createElement('button'); b.type = 'button';
-      b.className = 'chip-tag' + (o.value === sel.value ? ' ativo' : '');
-      if (t && t.color) { b.style.setProperty('--cor', t.color); b.style.setProperty('--sobre-cor', corTextoSobre(t.color)); }
-      const icone = o.value === NOVA ? 'plus' : (t && t.icon) || null;
-      b.innerHTML = (icone ? `<i class="ti ti-${esc(icone)}" aria-hidden="true"></i>` : '') + esc(o.textContent);
-      b.addEventListener('click', (ev) => { ev.preventDefault(); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
-      caixa.appendChild(b);
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'option');
+      b.className = 'sel-op' + (o.value === sel.value ? ' ativo' : '');
+      b.innerHTML = pilula(o) + (o.value === sel.value ? '<i class="ti ti-check" aria-hidden="true"></i>' : '');
+      b.addEventListener('click', (ev) => { ev.preventDefault(); lista.hidden = true; sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+      lista.appendChild(b);
     }
   };
+  btn.addEventListener('click', () => { lista.hidden = !lista.hidden; if (!lista.hidden) { const a = lista.querySelector('.ativo'); if (a) a.scrollIntoView({ block: 'nearest' }); } });
+  document.addEventListener('click', (ev) => { if (!caixa.contains(ev.target)) lista.hidden = true; });
+  caixa.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !lista.hidden) { ev.stopPropagation(); lista.hidden = true; } });
   sel.addEventListener('change', desenhar);
   new MutationObserver(desenhar).observe(sel, { childList: true });
   desenhar();
