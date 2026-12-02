@@ -54,6 +54,13 @@ class TagNoLancamento(UITest):
         self.assertEqual(p.input_value('#lanc-tag'), self.t['Academia'])
         self.assertEqual(p.input_value('#lanc-subtag'), self.tag('Corda')['id'])
 
+    def test_escolher_tag_no_dropdown_abre_subtag(self):
+        self.preparar(); p = self.page
+        self.assertFalse(p.is_visible('#campo-lanc-subtag'))
+        p.click('#lanc-tag + .sel-caixa .sel-btn')
+        p.click('#lanc-tag + .sel-caixa .sel-op:has-text("Academia")')
+        self.assertTrue(p.is_visible('#campo-lanc-subtag'))
+
     def test_voltar_mantem_tudo_e_nao_cria(self):
         self.preparar(); p = self.page
         p.select_option('#lanc-tag', label='Academia')
