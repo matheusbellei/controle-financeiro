@@ -277,3 +277,19 @@ class ExtraParcial(UITest):
         self.assertEqual(self.page.input_value('#lanc-extra-valor'), '15.000,00')
         self.page.fill('#lanc-extra-valor', '14.000'); self.salvar()
         self.assertEqual(self.db('transactions')[0]['extraordinario_cents'], 1400000)
+
+class SemPlanejamento(UITest):
+    def test_tag_sem_limite_aparece_no_orcamento(self):
+        self.login()
+        self.seed('tags', [dict(name='Lazer', color='#00897B', icon='beach', parent_id=None, archived=False, created_by='u1'),
+                           dict(name='Computador', color='#444444', icon='device-laptop', parent_id=None, archived=False, created_by='u1')])
+        t = {x['name']: x['id'] for x in self.db('tags')}
+        self.seed('budgets', [dict(owner_id='u1', tag_id=t['Lazer'], monthly_cents=10000)])
+        self.seed('transactions', [tx('u1', 'gasto', 5000, '2026-11-02', t['Lazer']),
+                                   tx('u1', 'gasto', 30155, '2026-11-03', t['Computador'])])
+        self.page.reload(); self.page.wait_for_selector('#resumo-livre'); self.pronto()
+        p = self.page
+        self.assertIn('Sem planejamento', p.inner_text('#orcamentos .sem-plano'))
+        linha = p.locator(f'#orcamentos .orcamento.sem[data-tag="{t["Computador"]}"]').inner_text().replace('\xa0', ' ')
+        self.assertIn('Computador', linha); self.assertIn('R$ 301,55', linha); self.assertNotIn(' de R$', linha)
+        self.assertEqual(p.locator(f'#orcamentos .orcamento.sem[data-tag="{t["Lazer"]}"]').count(), 0)
