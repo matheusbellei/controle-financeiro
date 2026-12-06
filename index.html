@@ -248,6 +248,10 @@ main { max-width: 980px; margin: 0 auto; padding: 14px 16px 110px; }
 #orc-encaixe.nao-encaixa { border: 1px solid var(--alerta); }
 #orc-encaixe.nao-encaixa p:first-of-type { color: var(--alerta); font-weight: 600; }
 .nota-extra { margin-top: 4px; }
+.sem-plano { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--linha); }
+.sp-titulo { font-size: 12px; margin-bottom: 8px; }
+.barra.sem { height: 4px; opacity: .55; }
+.barra.sem > div { background: var(--suave, #8a7a6a); }
 .tag-linha.arquivada { opacity: .55; }
 .bolinha { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--sobre-cor); flex: none; }
 .bolinha .ti { font-size: 15px; vertical-align: 0; }
@@ -637,6 +641,12 @@ function orcamentoPorTag(txs, tags) {
     comuns: totalsByRootTag(saidas.map((t) => ({ ...t, kind: 'gasto', amount_cents: t.amount_cents - valorExtra(t) })), tags),
     extras: totalsByRootTag(saidas.filter((t) => valorExtra(t) > 0).map((t) => ({ ...t, kind: 'gasto', amount_cents: valorExtra(t) })), tags),
   };
+}
+// Tags com gasto no mês mas sem limite planejado: [tagMãeId, centavos], do maior para o menor.
+// Só gastos comuns (investimento e doação têm cartão próprio); a parte extraordinária fica de fora.
+function semPlanejamento(txs, tags, comLimite) {
+  const gastos = txs.filter((t) => t.kind === 'gasto' && t.tag_id).map((t) => ({ ...t, amount_cents: t.amount_cents - valorExtra(t) }));
+  return [...totalsByRootTag(gastos, tags)].filter(([k, v]) => v > 0 && !comLimite.has(k)).sort((a, b) => b[1] - a[1]);
 }
 // Reembolsos: a devolução é um gasto negativo ligado à compra (reembolso_de). Enquanto não volta, a pendência
 // continua contando como gasto. "A receber" só mostra o que falta; não muda gasto nem saldo.
@@ -1095,6 +1105,9 @@ TELAS.mes = async function (el) {
       <div class="barra ${st}"><div style="width:${pct}%"></div></div>${notaExtra}</div>`;
   }).join('');
 
+  const semPlano = semPlanejamento(txs, state.tags, limites);
+  const orcSem = semPlano.length ? `<div class="sem-plano"><div class="suave sp-titulo">Sem planejamento</div>${semPlano.map(([tag, v]) => `<div class="orcamento sem" data-tag="${tag}">
+      <div class="linha-topo"><span>${esc(tagNome(tag))}</span><span>${num(v)}</span></div><div class="barra sem"><div style="width:100%"></div></div></div>`).join('')}</div>` : '';
   const maesUsadas = [...new Set(txs.map((t) => t.tag_id).filter(Boolean).map((id) => rootTagId(id, state.tags)))];
   el.innerHTML = `
     <div class="nav-mes">
@@ -1118,7 +1131,7 @@ TELAS.mes = async function (el) {
     <div class="colunas">
       <div class="cartao" id="orcamentos"><div class="barra-titulo"><h2>Orçamento</h2>
           <button class="btn btn-mini" id="ir-orcamento"><i class="ti ti-adjustments"></i>Planejar</button></div>
-        ${orc || '<p class="suave">Nenhum limite definido. Defina os limites na aba Orçamento.</p>'}</div>
+        ${orc || (semPlano.length ? '' : '<p class="suave">Nenhum limite definido. Defina os limites na aba Orçamento.</p>')}${orcSem}</div>
       <div style="display:grid; grid-template-columns:minmax(0, 1fr); gap:10px">
         <div class="filtros">
           <input id="busca-mes" type="search" placeholder="Buscar descrição" aria-label="Buscar">

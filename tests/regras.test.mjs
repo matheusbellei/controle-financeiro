@@ -357,3 +357,16 @@ test('reembolso: devolução maior que o pendente não deixa a conta negativa', 
   const compra = { id: 'c3', kind: 'gasto', amount_cents: 1000, minha_parte_cents: 0 };
   assert.equal(R.aReceberCents(compra, [{ reembolso_de: 'c3', amount_cents: -1500 }]), 0);
 });
+
+test('sem planejamento: tags com gasto e sem limite, subtag soma na mãe, extra e investimento ficam fora', () => {
+  const tags = [{ id: 'comp', parent_id: null }, { id: 'hw', parent_id: 'comp' }, { id: 'laz', parent_id: null }, { id: 'inv', parent_id: null }, { id: 'pre', parent_id: null }];
+  const o = R.semPlanejamento([
+    { kind: 'gasto', amount_cents: 30000, tag_id: 'hw' },
+    { kind: 'gasto', amount_cents: 1000, tag_id: 'comp' },
+    { kind: 'gasto', amount_cents: 6000, tag_id: 'pre' },
+    { kind: 'gasto', amount_cents: 5000, tag_id: 'laz' },
+    { kind: 'investimento', amount_cents: 90000, tag_id: 'inv' },
+    { kind: 'gasto', amount_cents: 7000, tag_id: 'pre', extraordinario: true },
+    { kind: 'gasto', amount_cents: 2000, tag_id: null }], tags, new Set(['laz']));
+  deq(o, [['comp', 31000], ['pre', 6000]]);
+});
