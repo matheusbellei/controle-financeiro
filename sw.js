@@ -58,7 +58,9 @@ self.addEventListener('push', (ev) => {
   try { d = (ev.data && ev.data.json()) || {}; } catch (e) { d = { corpo: ev.data ? ev.data.text() : '' }; }
   ev.waitUntil(self.registration.showNotification(d.titulo || 'Finanças pessoais', {
     body: d.corpo || 'Hora de lançar os gastos do dia.',
-    // Sem "icon": o Android já mostra o ícone do app (com ele, o logo aparecia duas vezes) e o iPhone ignora.
+    // "icon" transparente: sem ele o Chrome desenha um círculo cinza com a letra do site (ícone fantasma) ao lado da notificação;
+    // com o logo do app, ele aparecia duas vezes. O PNG transparente ocupa o lugar e não mostra nada.
+    icon: './icone-transparente.png',
     badge: './icone-notificacao.png', // barra de status do Android: forma branca em fundo transparente
     tag: 'lembrete-diario',
     renotify: true,

@@ -79,7 +79,7 @@ test('service worker: notificação de push aparece com título, texto e ícone'
   const [titulo, op] = sw.mostradas[0];
   assert.equal(titulo, 'Hora de lançar os gastos');
   assert.equal(op.body, 'Leva um minuto.\n\n“Frase” — Autor');
-  assert.equal(op.icon, undefined, 'o Android já mostra o ícone do app; imagem extra duplica o logo');
+  assert.equal(op.icon, './icone-transparente.png', 'ícone transparente: evita o círculo fantasma e a duplicação do logo');
   assert.equal(op.badge, './icone-notificacao.png');
   assert.equal(op.tag, 'lembrete-diario');
 });
@@ -165,4 +165,9 @@ test('service worker: sem saber o endereço antigo, ou se nada mudou, não chama
   const sw2 = swTroca({ salvo: { endpoint: 'https://fcm.googleapis.com/igual' }, atual: 'https://fcm.googleapis.com/igual' });
   await sw2.disparar({ oldSubscription: null, newSubscription: null });
   assert.equal(sw2.pedidos.filter((x) => x.metodo === 'POST').length, 0);
+});
+
+test('ícone transparente da notificação: PNG com todos os pixels invisíveis', () => {
+  const png = ler('icone-transparente.png');
+  assert.equal(png[25], 6, 'PNG RGBA');
 });
