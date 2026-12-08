@@ -1588,6 +1588,9 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
       const ok = await tentar(async () => {
         const campos = { kind: 'gasto', amount_cents: -valor, description: $('#dev-desc', m).value.trim() || 'Devolução',
           tag_id: tx.tag_id, payment: como === 'cartao' ? 'credito' : como, purchase_date: data, competence_date: fatura || data, reembolso_de: tx.id };
+        // Devolução de compra extraordinária também é extraordinária: abate da parte que ficou fora do orçamento.
+        if (tx.extraordinario && tx.extraordinario_cents == null) campos.extraordinario = true;
+        else if (editando && editando.extraordinario) campos.extraordinario = false;
         if (editando) await store.update('transactions', editando.id, campos); else await store.insert('transactions', campos);
         return true;
       });

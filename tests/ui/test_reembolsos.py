@@ -54,6 +54,17 @@ class ReembolsosNaTelaMes(UITest):
         self.assertEqual(devs[0]['description'], 'Devolução: Minecraft')
         self.assertIn('Reembolsos a receber R$ 50,00', self.t('#resumo-a-receber'))  # 75 − 25 devolvidos
 
+    def test_devolucao_de_compra_extraordinaria_tambem_e_extraordinaria(self):
+        self.preparar()
+        c = next(r for r in self.db('transactions') if r['id'] == 'c1')
+        self.page.evaluate("id => window.__TEST_STORE__.update('transactions', id, { extraordinario: true })", 'c1')
+        self.page.reload(); self.pronto()
+        self.page.click('.item:has(.desc:text-is("Minecraft")) .devolver')
+        self.page.fill('#dev-valor', '25,00'); self.page.click('#dev-salvar')
+        self.page.wait_for_selector('#dev-salvar', state='detached')
+        devs = [r for r in self.db('transactions') if r.get('reembolso_de') == 'c1']
+        self.assertTrue(devs[0].get('extraordinario'))
+
     def test_excluir_compra_apaga_as_devolucoes_ligadas(self):
         self.preparar([self.devolucao_50()])
         self.page.click('.item:has(.desc:text-is("Minecraft")) .excluir')
