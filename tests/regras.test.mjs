@@ -370,3 +370,12 @@ test('sem planejamento: tags com gasto e sem limite, subtag soma na mãe, extra 
     { kind: 'gasto', amount_cents: 2000, tag_id: null }], tags, new Set(['laz']));
   deq(o, [['comp', 31000], ['pre', 6000]]);
 });
+
+test('reembolso: cupom fecha a pendência; combinado é só marca; saldo anterior soma meses antes', () => {
+  const c = { kind: 'gasto', amount_cents: 10000, minha_parte_cents: 7500, reembolso_cupom_cents: 1000, reembolso_combinado_cents: 9000 };
+  assert.equal(R.aReceberCents(c, []), 1500);
+  assert.equal(R.combinadoCents(c, []), 1500);
+  assert.equal(R.cupomCents({}), 0);
+  assert.equal(R.saldoAnterior([{ kind: 'receita', amount_cents: 1000 }, { kind: 'gasto', amount_cents: 300 }, { kind: 'doacao', amount_cents: 200 }]), 500);
+  assert.equal(R.diaAnterior('2026-12-01'), '2026-11-30');
+});

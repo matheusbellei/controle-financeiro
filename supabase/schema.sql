@@ -53,6 +53,9 @@ create table public.transactions (
   extraordinario_cents bigint check (extraordinario_cents >= 0), -- parte extraordinária (vazio = o valor inteiro)
   minha_parte_cents bigint check (minha_parte_cents >= 0), -- quanto da compra é seu (vazio = o valor inteiro)
   reembolso_de uuid references public.transactions(id) on delete cascade, -- a devolução aponta para a compra
+  reembolso_cupom_cents bigint check (reembolso_cupom_cents >= 0), -- pendência fechada por cupom de desconto (sem dinheiro)
+  reembolso_cupom_data date,
+  reembolso_combinado_cents bigint check (reembolso_combinado_cents >= 0), -- combinado: será abatido numa dívida futura
   created_at        timestamptz not null default now(),
   -- 1º dia do mês de competência; impede o mesmo recorrente duas vezes no mesmo mês.
   competence_month  date generated always as (competence_date - (extract(day from competence_date)::int - 1)) stored,

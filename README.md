@@ -36,6 +36,7 @@ Rode esse arquivo no SQL Editor **antes** de usar a versão nova. Ele não apaga
 - `migracao-007-frases-de-personagens.sql` — troca 2 frases prontas por 5 de personagens (Tio Patinhas, Seu Madruga…).
 - `migracao-008-reembolsos.sql` — minha parte da compra e devoluções ligadas à compra (reembolsos a receber).
 - `migracao-009-devolucao-extraordinaria.sql` — devoluções de compras extraordinárias passam a ser extraordinárias também.
+- `migracao-010-cupom-e-abatimento.sql` — cupom de desconto e abatimento combinado nos reembolsos.
 
 ### Lembrete diário (notificações)
 
