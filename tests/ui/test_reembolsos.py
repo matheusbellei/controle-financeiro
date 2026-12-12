@@ -12,16 +12,17 @@ class ReembolsosNaTelaMes(UITest):
         self.page.reload(); self.pronto()
 
     def t(self, sel):
-        return self.page.inner_text(sel).replace('\xa0', ' ')
+        return self.page.inner_text(sel).replace('\xa0', ' ').replace('\n', ' ')
 
     def devolucao_50(self):
         return dict(owner_id='u1', kind='gasto', amount_cents=-5000, description='Devolução: Minecraft',
                     purchase_date='2026-11-10', competence_date='2026-11-10', payment=None, reembolso_de='c1')
 
-    def test_saldo_atual_mostra_reembolsos_a_receber_dentro_do_cartao(self):
+    def test_reembolsos_a_receber_e_um_cartao_proprio(self):
         self.preparar([self.devolucao_50()])
-        self.assertIn('Reembolsos a receber R$ 25,00 · 1 item', self.t('#resumo-a-receber'))
-        self.assertIn('id="resumo-a-receber"', self.page.inner_html('#cartao-hoje'))
+        self.assertIn('Reembolsos a receber R$ 25,00 1 item', self.t('#resumo-a-receber'))
+        self.assertEqual(self.page.locator('#cartao-hoje #resumo-a-receber').count(), 0)
+        self.assertEqual(self.page.locator('.resumo .cartao').count() % 2, 0)  # 8 cards: fecha as linhas
 
     def test_devolucao_reduz_o_gasto_do_mes_e_nao_muda_o_saldo_pelo_que_falta(self):
         self.preparar([self.devolucao_50()])
@@ -262,3 +263,54 @@ class EditarDevolucaoESelecoes(UITest):
         self.assertRegex(p.input_value('#meta-prazo'), r'^\d{4}-03$')
         p.click('#meta-prazo ~ .data-btn'); p.click('[data-limpar]')
         self.assertEqual(p.input_value('#meta-prazo'), '')
+
+
+class SaldoAnteriorECombinados(UITest):
+    def preparar(self, extra=()):
+        self.login()
+        b = dict(owner_id='u1', purchase_date='2026-10-05', competence_date='2026-10-05', payment=None)
+        self.seed('transactions', [dict(b, kind='receita', amount_cents=100000, description='Salário out'),
+                                   dict(b, kind='gasto', amount_cents=20000, description='Gasto out', payment='pix'),
+                                   dict(owner_id='u1', kind='gasto', amount_cents=5000, description='Mercado nov', payment='pix',
+                                        purchase_date='2026-11-03', competence_date='2026-11-03')] + list(extra))
+        self.page.reload(); self.pronto()
+
+    def t(self, sel):
+        return self.page.inner_text(sel).replace('\xa0', ' ').replace('\n', ' ')
+
+    def test_saldo_anterior_soma_os_meses_antes_e_entra_no_livre_e_no_saldo_atual(self):
+        self.preparar()
+        self.assertIn('R$ 800,00', self.t('#resumo-anterior'))
+        self.assertIn('R$ 750,00', self.t('#resumo-livre'))  # 800 herdados − 50 do mês
+
+    def test_cupom_fecha_a_pendencia_sem_mexer_em_gasto_nem_saldo(self):
+        self.preparar([dict(owner_id='u1', id='c1', kind='gasto', amount_cents=10000, minha_parte_cents=7500, description='Jogo',
+                        payment='pix', purchase_date='2026-11-04', competence_date='2026-11-04')])
+        self.assertIn('R$ 25,00', self.t('#resumo-a-receber'))
+        self.page.click('.item:has(.desc:text-is("Jogo")) .devolver')
+        self.page.click('[data-como="cupom"]')
+        self.assertIn('desconto aplicado', self.t('#dev-nota'))
+        self.page.click('#dev-salvar'); self.page.wait_for_selector('#dev-salvar', state='detached')
+        row = next(r for r in self.db('transactions') if r['id'] == 'c1')
+        self.assertEqual(row['reembolso_cupom_cents'], 2500)
+        self.assertEqual(len([r for r in self.db('transactions') if r.get('reembolso_de')]), 0)  # nada de gasto negativo
+        self.assertIn('R$ 0,00', self.t('#resumo-a-receber'))
+        self.assertIn('só gastos R$ 150,00', self.t('#resumo-so-gastos'))  # 50 + 100, sem desconto
+
+    def test_abatido_deixa_combinado_e_abater_no_novo_gasto_vira_devolucao(self):
+        self.preparar([dict(owner_id='u1', id='c1', kind='gasto', amount_cents=10000, minha_parte_cents=7500, description='Jogo',
+                        payment='pix', purchase_date='2026-11-04', competence_date='2026-11-04')])
+        p = self.page
+        p.click('.item:has(.desc:text-is("Jogo")) .devolver')
+        p.click('[data-como="abatido"]'); self.assertIn('Fica combinado', self.t('#dev-nota'))
+        p.click('#dev-salvar'); p.wait_for_selector('#dev-salvar', state='detached')
+        self.assertEqual(next(r for r in self.db('transactions') if r['id'] == 'c1')['reembolso_combinado_cents'], 2500)
+        self.assertIn('a abater em dívida futura', self.t('.item:has(.desc:text-is("Jogo"))'))
+        self.assertIn('R$ 25,00', self.t('#resumo-a-receber'))  # segue pendente
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '139,93'); p.fill('#lanc-desc', 'Parcela do carro')
+        p.wait_for_selector('#campo-abater:not([hidden])')
+        self.assertIn('Abater R$ 25,00 de “Jogo” aqui?', self.t('#abater-lista'))
+        p.check('#abater-lista input'); p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
+        devs = [r for r in self.db('transactions') if r.get('reembolso_de') == 'c1']
+        self.assertEqual([d['amount_cents'] for d in devs], [-2500])
+        self.assertIsNone(next(r for r in self.db('transactions') if r['id'] == 'c1')['reembolso_combinado_cents'])

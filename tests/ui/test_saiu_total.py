@@ -17,7 +17,7 @@ class SaiuSomaTudo(UITest):
     def test_mes_saiu_e_a_soma_e_vem_depois_de_investido_e_doacoes(self):
         self.preparar()
         rotulos = self.page.eval_on_selector_all('#tela-mes .resumo .rotulo', 'els => els.map(e => e.textContent)')
-        self.assertEqual(rotulos[:5], ['Entrou', 'Investido', 'Doações', 'Saiu', 'Livre planejado'])
+        self.assertEqual(rotulos[:6], ['Saldo anterior', 'Entrou', 'Investido', 'Doações', 'Saiu', 'Livre planejado'])
         self.assertIn('R$ 4.710,94', self.t('#resumo-saiu'))
         self.assertIn('só gastos R$ 3.300,94', self.t('#resumo-so-gastos'))
         self.assertIn('R$ 56,30', self.t('#resumo-livre'))  # entrou − saiu

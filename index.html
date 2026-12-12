@@ -654,10 +654,22 @@ function minhaParteCents(t) { return t.minha_parte_cents == null ? Math.abs(t.am
 function devolvidoCents(t, devolucoes) {
   return devolucoes.filter((d) => d.reembolso_de === t.id).reduce((s, d) => s + Math.abs(d.amount_cents), 0);
 }
+// Cupom de desconto: nada voltou em dinheiro; só fecha a pendência (não é gasto negativo, não entra no saldo).
+function cupomCents(t) { return t.reembolso_cupom_cents || 0; }
 function aReceberCents(t, devolucoes) {
   if (t.kind !== 'gasto' || t.reembolso_de) return 0;
-  return Math.max(0, Math.abs(t.amount_cents) - minhaParteCents(t) - devolvidoCents(t, devolucoes));
+  return Math.max(0, Math.abs(t.amount_cents) - minhaParteCents(t) - devolvidoCents(t, devolucoes) - cupomCents(t));
 }
+// Parte da pendência combinada para ser abatida numa dívida futura (continua pendente até abater).
+function combinadoCents(t, devolucoes) {
+  if (!t.reembolso_combinado_cents) return 0;
+  return Math.min(t.reembolso_combinado_cents, aReceberCents(t, devolucoes));
+}
+// Saldo anterior: tudo que entrou menos o que saiu em todos os meses antes do mostrado.
+function saldoAnterior(txsAntes) {
+  return txsAntes.reduce((s, t) => s + (t.kind === 'receita' ? t.amount_cents : -t.amount_cents), 0);
+}
+function diaAnterior(iso) { const p = parts(iso); return isoFromUTC(p.y, p.m0, p.d - 1); }
 // Divide a parte extraordinária entre as parcelas, na proporção do valor de cada uma.
 function dividirExtra(valores, extraTotal) {
   const total = valores.reduce((a, b) => a + b, 0);
@@ -1069,15 +1081,17 @@ TELAS.mes = async function (el) {
   let devolucoes = [];
   try { devolucoes = filtrarDono(await store.list('transactions', { com_reembolso: true })); } catch (e) { devolucoes = []; }
   mesDados = { txs, todos, devolucoes };
+  let anterior = 0;
+  try { anterior = saldoAnterior(filtrarDono(await store.list('transactions', { competence_to: diaAnterior(ini) }))); } catch (e) { anterior = 0; }
   // Reembolsos a receber: o que ainda falta voltar das compras deste mês. Não muda gasto nem saldo.
   const aReceber = txs.filter((t) => t.kind === 'gasto' && !t.reembolso_de)
     .map((t) => ({ t, v: aReceberCents(t, devolucoes) })).filter((x) => x.v > 0);
   const totalAReceber = aReceber.reduce((soma, x) => soma + x.v, 0);
-  const linhaAReceber = aReceber.length ? `Reembolsos a receber ${num(totalAReceber)} · ${aReceber.length} ${aReceber.length === 1 ? 'item' : 'itens'}` : '';
   const r = monthSummary(txs);
+  r.livre += anterior; // o dinheiro que sobrou (ou faltou) do mês anterior entra no livre
   const hoje = todayISO();
   const ehMesAtual = hoje.slice(0, 7) === mesISO().slice(0, 7);
-  const saldoHoje = saldoAteHoje(txs, hoje);
+  const saldoHoje = anterior + saldoAteHoje(txs, hoje);
 
   // Orçamentos por tag-mãe. Tag usada só com receitas no mês vira meta de quanto entrou.
   const limites = new Map();
@@ -1117,16 +1131,20 @@ TELAS.mes = async function (el) {
     </div>
     
     <div class="resumo">
+      <div class="cartao"><div class="rotulo">Saldo anterior</div><div class="valor ${anterior < 0 ? 'negativo' : ''}" id="resumo-anterior">${num(anterior)}</div></div>
       <div class="cartao"><div class="rotulo">Entrou</div><div class="valor positivo" id="resumo-entrou">${num(r.receitas)}</div></div>
       <div class="cartao"><div class="rotulo">Investido</div><div class="valor" id="resumo-investido">${num(r.investido)}</div></div>
       <div class="cartao"><div class="rotulo">Doações</div><div class="valor" id="resumo-doacoes">${num(r.doacoes)}</div></div>
       <div class="cartao"><div class="rotulo">Saiu</div><div class="valor" id="resumo-saiu">${num(r.gastos + r.investido + r.doacoes)}</div>
         <div class="suave" id="resumo-so-gastos">só gastos ${num(r.gastos)}</div></div>
       <div class="cartao"><div class="rotulo">Livre planejado</div><div class="valor ${r.livre < 0 ? 'negativo' : ''}" id="resumo-livre">${num(r.livre)}</div>
-        <div class="suave">mês inteiro${!ehMesAtual && linhaAReceber ? ` · ${linhaAReceber}` : ''}</div></div>
+        <div class="suave">mês inteiro</div></div>
       ${ehMesAtual ? `<div class="cartao destaque-hoje" id="cartao-hoje"><div class="rotulo">Saldo atual</div>
         <div class="valor ${saldoHoje < 0 ? 'negativo' : ''}" id="resumo-hoje">${num(saldoHoje)}</div>
-        <div class="suave">até ${formatDateBR(hoje).slice(0, 5)} · conta + dinheiro</div>${linhaAReceber ? `<div class="suave" id="resumo-a-receber" role="link" tabindex="0" style="text-decoration:underline; cursor:pointer">${linhaAReceber}</div>` : ''}</div>` : ''}
+        <div class="suave">até ${formatDateBR(hoje).slice(0, 5)} · conta + dinheiro</div></div>` : ''}
+      <div class="cartao" id="resumo-a-receber" role="link" tabindex="0" style="cursor:pointer"><div class="rotulo">Reembolsos a receber</div>
+        <div class="valor" id="resumo-a-receber-valor">${num(totalAReceber)}</div>
+        <div class="suave">${aReceber.length} ${aReceber.length === 1 ? 'item' : 'itens'}</div></div>
     </div>
     <div class="colunas">
       <div class="cartao" id="orcamentos"><div class="barra-titulo"><h2>Orçamento</h2>
@@ -1257,7 +1275,9 @@ function itemHTML(t) {
   const devolvido = ehCompra ? devolvidoCents(t, devs) : 0;
   const falta = ehCompra ? aReceberCents(t, devs) : 0;
   if (devolvido > 0) det.push(`devolvido ${formatBRL(devolvido)}`);
-  if (falta > 0) det.push(`<strong>falta ${formatBRL(falta)}</strong>`);
+  if (cupomCents(t) > 0 && ehCompra) det.push(`cupom ${formatBRL(cupomCents(t))}`);
+  const combinado = ehCompra ? combinadoCents(t, devs) : 0;
+  if (falta > 0) det.push(`<strong>falta ${formatBRL(falta)}</strong>${combinado > 0 ? ' · a abater em dívida futura' : ''}`);
   if (t.reembolso_de) det.push('devolução');
   const sinal = t.kind === 'receita' ? 'positivo' : '';
   return `<div class="item" data-id="${t.id}">
@@ -1331,6 +1351,7 @@ function abrirLancamentoCompleto(tx = null) {
       <div class="suave" id="lanc-minha-resumo"></div></div>
     <label class="campo" id="campo-estorno" style="display:flex; gap:8px; align-items:center">
       <input type="checkbox" id="lanc-estorno" style="width:auto" ${tx && tx.amount_cents < 0 ? 'checked' : ''}><span style="margin:0">É um estorno (devolução)</span></label>
+    <div class="campo" id="campo-abater" hidden><span>Abater combinado (<span id="abater-n"></span>)</span><div id="abater-lista"></div></div>
     <div class="aviso-credito" id="lanc-aviso"></div>
     <div class="erro" id="lanc-erro" role="alert"></div>
     <div class="rodape-modal"><button class="btn" id="lanc-cancelar">Cancelar</button>
@@ -1372,8 +1393,10 @@ function abrirLancamentoCompleto(tx = null) {
     };
     // Usado ao salvar: valores de cada parcela, ou null quando a lista não está na tela.
     m.lerParcelas = () => ($('#campo-parc-valores', m).hidden ? null : $$('.parc-valor', m).map((x) => parseBRL(x.value)));
+    let combinados = [];
     const atualizar = () => {
       const gasto = COM_PAGAMENTO(f.tipo);
+      $('#campo-abater', m).hidden = f.tipo !== 'gasto' || !combinados.length;
       const credito = gasto && f.pag === 'credito';
       $('#campo-pag', m).hidden = !gasto;
       const estornoAntigo = f.tipo === 'gasto' && !!(tx && tx.amount_cents < 0);
@@ -1445,6 +1468,19 @@ function abrirLancamentoCompleto(tx = null) {
     $('#lanc-salvar', m).addEventListener('click', () => salvarLancamento(tx, f));
     $('#lanc-valor', m).addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarLancamento(tx, f); });
     atualizar();
+    // Pendências combinadas para abater numa dívida futura: oferece abater neste novo gasto.
+    if (!tx) (async () => {
+      try {
+        const todas = filtrarDono(await store.list('transactions'));
+        const devs = todas.filter((t) => t.reembolso_de);
+        combinados = todas.filter((t) => t.kind === 'gasto' && !t.reembolso_de).map((t) => ({ t, v: combinadoCents(t, devs) })).filter((x) => x.v > 0);
+      } catch (e) { combinados = []; }
+      m.combinados = combinados;
+      $('#abater-n', m).textContent = combinados.length;
+      $('#abater-lista', m).innerHTML = combinados.map((x, i) => `<label style="display:flex; gap:8px; align-items:flex-start; margin:6px 0">
+        <input type="checkbox" data-abater="${i}" style="width:auto; margin-top:3px"><span style="margin:0">Abater ${formatBRL(x.v)} de “${esc(x.t.description || 'Gasto')}” aqui?</span></label>`).join('');
+      atualizar();
+    })();
   });
 }
 
@@ -1507,6 +1543,15 @@ async function salvarLancamento(tx, f) {
         await store.insert('transactions', { ...campos, amount_cents: estorno ? -valor : valor,
           purchase_date: data, competence_date: competencia });
       }
+      // Abatimentos marcados: vira uma devolução de verdade nesta data, e o combinado deixa de estar combinado.
+      const escolhidos = f.tipo === 'gasto' ? $$('#abater-lista [data-abater]:checked').map((c) => ($('#modal').combinados || [])[Number(c.dataset.abater)]).filter(Boolean) : [];
+      for (const { t, v } of escolhidos) {
+        const dev = { kind: 'gasto', amount_cents: -v, description: 'Devolução: ' + (t.description || 'Gasto'), tag_id: t.tag_id,
+          payment: 'pix', purchase_date: data, competence_date: competencia, reembolso_de: t.id };
+        if (t.extraordinario && t.extraordinario_cents == null) dev.extraordinario = true;
+        await store.insert('transactions', dev);
+        await store.update('transactions', t.id, { reembolso_combinado_cents: null });
+      }
     } else if (tx.installment_group && tx.installment_total > 1) {
       const escopo = $('#lanc-escopo').value;
       const mudouValor = valor !== Math.abs(tx.amount_cents);
@@ -1552,8 +1597,11 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
     <div class="campo"><span>Como voltou?</span><div class="chips">
       <button type="button" class="chip" data-como="pix">Pix</button>
       <button type="button" class="chip" data-como="dinheiro">Dinheiro</button>
-      <button type="button" class="chip" data-como="cartao">Estorno no cartão</button></div></div>
-    <label class="campo"><span id="dev-data-rotulo">Data em que voltou</span><input id="dev-data" type="date" value="${editando ? editando.purchase_date : todayISO()}"></label>
+      <button type="button" class="chip" data-como="cartao">Estorno no cartão</button>
+      ${editando ? '' : `<button type="button" class="chip" data-como="cupom">Cupom de desconto</button>
+      <button type="button" class="chip" data-como="abatido">Abatido numa dívida futura</button>`}</div></div>
+    <label class="campo" id="dev-data-campo"><span id="dev-data-rotulo">Data em que voltou</span><input id="dev-data" type="date" value="${editando ? editando.purchase_date : todayISO()}"></label>
+    <p class="suave" id="dev-nota" hidden></p>
     <label class="campo" id="dev-fatura-campo" hidden><span>Cai na fatura do cartão em</span><input id="dev-fatura" type="date" value="${editando && editando.payment === 'credito' ? editando.competence_date : ''}"></label>
     <div class="erro" id="dev-erro" role="alert"></div>
     <div class="rodape-modal"><button class="btn" id="dev-cancelar">Cancelar</button>
@@ -1564,7 +1612,12 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
     const atualizarComo = () => {
       $$('[data-como]', m).forEach((b) => b.classList.toggle('ativo', b.dataset.como === como));
       $('#dev-fatura-campo', m).hidden = como !== 'cartao';
-      $('#dev-data-rotulo', m).textContent = como === 'cartao' ? 'Data do estorno' : 'Data em que voltou';
+      $('#dev-data-rotulo', m).textContent = como === 'cartao' ? 'Data do estorno' : como === 'cupom' ? 'Data do cupom' : 'Data em que voltou';
+      $('#dev-data-campo', m).hidden = como === 'abatido';
+      const nota = $('#dev-nota', m);
+      nota.hidden = como !== 'cupom' && como !== 'abatido';
+      nota.innerHTML = como === 'cupom' ? 'A pendência será fechada nesta data.<br>Ao lançar a compra com o cupom, lance já com o <strong>desconto aplicado</strong>.'
+        : 'Fica combinado. Quando a dívida vier, o app oferece abater.';
       sugerirFatura();
     };
     $$('[data-como]', m).forEach((b) => b.addEventListener('click', () => { como = b.dataset.como; atualizarComo(); }));
@@ -1585,6 +1638,17 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
       if (fatura && fatura < data) { erro.textContent = 'A fatura não pode ser antes da data do estorno.'; return; }
       const btn = $('#dev-salvar', m);
       btn.disabled = true;
+      if (como === 'cupom' || como === 'abatido') {
+        const okCombinado = await tentar(async () => {
+          await store.update('transactions', tx.id, como === 'cupom'
+            ? { reembolso_cupom_cents: cupomCents(tx) + valor, reembolso_cupom_data: data }
+            : { reembolso_combinado_cents: valor });
+          return true;
+        });
+        btn.disabled = false;
+        if (okCombinado) { fecharModal(); avisar(como === 'cupom' ? 'Cupom registrado' : 'Combinado salvo'); await router.go(voltarPara); }
+        return;
+      }
       const ok = await tentar(async () => {
         const campos = { kind: 'gasto', amount_cents: -valor, description: $('#dev-desc', m).value.trim() || 'Devolução',
           tag_id: tx.tag_id, payment: como === 'cartao' ? 'credito' : como, purchase_date: data, competence_date: fatura || data, reembolso_de: tx.id };
@@ -1842,7 +1906,7 @@ TELAS.reembolsos = async function (el) {
       <div class="suave">${pend.length} ${pend.length === 1 ? 'compra' : 'compras'} com devolução pendente</div></div>
     ${pend.length ? `<div class="lista" id="reemb-lista">${pend.map(({ t, falta, dev }) => `
       <div class="item" data-id="${t.id}"><div class="meio"><div class="desc">${esc(t.description || 'Gasto')}</div>
-        <div class="det">compra ${formatDateBR(t.purchase_date).slice(0, 5)} · total ${formatBRL(Math.abs(t.amount_cents))} · sua parte ${formatBRL(minhaParteCents(t))}${dev ? ` · devolvido ${formatBRL(dev)}` : ''}</div></div>
+        <div class="det">compra ${formatDateBR(t.purchase_date).slice(0, 5)} · total ${formatBRL(Math.abs(t.amount_cents))} · sua parte ${formatBRL(minhaParteCents(t))}${dev ? ` · devolvido ${formatBRL(dev)}` : ''}${cupomCents(t) ? ` · cupom ${formatBRL(cupomCents(t))}` : ''}${combinadoCents(t, devolucoes) ? ' · <strong>a abater em dívida futura</strong>' : ''}</div></div>
         <div class="valor">falta ${num(falta)}</div>
         <div class="acoes"><button class="btn-icone devolver" aria-label="Registrar devolução" title="Registrar devolução"><i class="ti ti-cash"></i></button></div></div>`).join('')}</div>`
       : `<p class="suave" style="padding:16px">Nada a receber. Ao lançar um gasto, marque “Parte disso é de outra pessoa” e o que faltar voltar aparece aqui.</p>`}`;
