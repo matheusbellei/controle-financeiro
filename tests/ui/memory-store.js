@@ -37,7 +37,6 @@
         (!f.competence_from || r.competence_date >= f.competence_from) &&
         (!f.competence_to || r.competence_date <= f.competence_to) &&
         (!f.owner_id || r.owner_id === f.owner_id) &&
-        (!f.com_reembolso || r.reembolso_de != null) &&
         (!OWNED.includes(table) || r.owner_id === user.id || (table === 'frases' && r.owner_id == null)) && (table !== 'profiles' || r.id === user.id)).map((r) => ({ ...r }));
     },
     async insert(table, rows) {

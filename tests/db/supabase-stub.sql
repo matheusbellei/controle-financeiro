@@ -11,3 +11,4 @@ create function auth.uid() returns uuid language sql stable as
 grant usage on schema auth to anon, authenticated, service_role;
 grant usage on schema public to service_role;
 grant execute on function auth.uid() to anon, authenticated;
+alter default privileges in schema public grant truncate, references, trigger on tables to anon, authenticated; -- padrão do Supabase

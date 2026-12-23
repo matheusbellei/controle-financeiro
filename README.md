@@ -39,6 +39,7 @@ Rode esse arquivo no SQL Editor **antes** de usar a versão nova. Ele não apaga
 - `migracao-009-devolucao-extraordinaria.sql` — devoluções de compras extraordinárias passam a ser extraordinárias também.
 - `migracao-010-cupom-e-abatimento.sql` — cupom de desconto e abatimento combinado nos reembolsos.
 - `migracao-011-sem-metas-e-recorrentes.sql` — remove metas e recorrentes. **Rode depois** de publicar a versão nova. Se houver algum registro nessas tabelas, para e não apaga nada.
+- `migracao-012-lembrete-e-permissoes.sql` — impede que uma conta com dado inválido pare o lembrete de todas e tira permissões que o app não usa.
 
 ### Lembrete diário (notificações)
 

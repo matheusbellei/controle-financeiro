@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { b64url, deb64url, criptografar, jwtVapid, tratar } from '../supabase/functions/lembrete-diario/index.ts';
@@ -74,7 +75,7 @@ test('assinatura VAPID: JWT ES256 válido para a origem do push', async () => {
 });
 
 // ---------- a função em si, com o Supabase e os serviços de push simulados ----------
-async function montar({ linhas = [], respostasPush = {}, usuario = null } = {}) {
+async function montar({ linhas = [], respostasPush = {}, usuario = null, falhaRemover = false } = {}) {
   const v = await novasChavesVapid();
   const env = {
     SUPABASE_URL: 'https://proj.supabase.co', SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_abc' }),
@@ -88,6 +89,7 @@ async function montar({ linhas = [], respostasPush = {}, usuario = null } = {}) 
     const u = String(url);
     if (u.endsWith('/rest/v1/rpc/lembretes_devidos') || u.endsWith('/rest/v1/rpc/lembrete_teste')) return new Response(JSON.stringify(linhas), { status: 200 });
     if (u.endsWith('/auth/v1/user')) return usuario ? new Response(JSON.stringify(usuario), { status: 200 }) : new Response('{}', { status: 401 });
+    if (u.includes('/rest/v1/push_inscricoes') && falhaRemover) throw new Error('rede');
     if (u.includes('/rest/v1/push_inscricoes')) return new Response(null, { status: 204 });
     return new Response(null, { status: respostasPush[u] || 201 });
   };
@@ -210,4 +212,19 @@ test('função (troca): pedido malformado é recusado', async () => {
     assert.equal((await t.chamar(troca(corpo))).status, 400, JSON.stringify(corpo));
   }
   assert.equal(t.chamadas.length, 0);
+});
+
+test('função: um aparelho com problema não impede os seguintes', async () => {
+  const c1 = await novoCelular(), c2 = await novoCelular(), c3 = await novoCelular();
+  const linha = (endpoint, c) => ({ endpoint, p256dh: c.p256dh, auth: c.authB64, titulo: 'T', corpo: 'C' });
+  const linhas = [linha('nao-e-endereco', c1), linha('https://web.push.apple.com/sumiu', c2), linha('https://fcm.googleapis.com/ok', c3)];
+  const f = await montar({ linhas, respostasPush: { 'https://web.push.apple.com/sumiu': 410 }, falhaRemover: true });
+  const r = await f.chamar(req('POST', { 'x-lembrete-segredo': 'segredo-de-teste-123' }, '{}'));
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { enviados: 1, removidos: 0, falhas: 1 });
+});
+
+test('função: o envio tem limite de tempo', () => {
+  const fonte = readFileSync(new URL('../supabase/functions/lembrete-diario/index.ts', import.meta.url), 'utf8');
+  assert.match(fonte, /signal: AbortSignal\.timeout\(10000\)/);
 });

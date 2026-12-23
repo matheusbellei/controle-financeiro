@@ -131,7 +131,7 @@ create table if not exists public.lembrete_config (
   com_frase          boolean not null default true,
   fonte_frases       text not null default 'todas' check (fonte_frases in ('todas', 'prontas', 'minhas')),
   autores_desligados text[] not null default '{}',
-  fuso               text not null default 'America/Sao_Paulo',
+  fuso               text not null default 'America/Sao_Paulo' check (fuso = 'America/Sao_Paulo'),
   ultimo_envio       date,
   ultima_frase       uuid
 );
@@ -139,7 +139,7 @@ create table if not exists public.lembrete_config (
 create table if not exists public.push_inscricoes (
   id        uuid primary key default gen_random_uuid(),
   owner_id  uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  endpoint  text not null unique,
+  endpoint  text not null unique check (length(endpoint) <= 1000 and endpoint ~ '^https://(([a-z0-9-]+\.)*(google|googleapis)\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)/'), -- só serviços de notificação dos navegadores
   p256dh    text not null,
   auth      text not null,
   aparelho  text not null default '',
@@ -322,3 +322,7 @@ from (values
   ('A educação formal lhe dará o sustento; a autoeducação lhe dará uma fortuna.', 'Jim Rohn')
 ) as v (texto, autor)
 where not exists (select 1 from public.frases f where f.owner_id is null and f.texto = v.texto);
+
+-- O Supabase dá estas permissões por padrão; o app não usa, e TRUNCATE ignora as regras de privacidade.
+revoke truncate, references, trigger on all tables in schema public from anon, authenticated;
+alter default privileges in schema public revoke truncate, references, trigger on tables from anon, authenticated;
