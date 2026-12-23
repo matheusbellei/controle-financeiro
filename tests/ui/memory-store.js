@@ -4,10 +4,10 @@
     { id: 'u1', email: 'matheus@x.com', password: 'senha123' },
     { id: 'u2', email: 'ela@x.com', password: 'senha456' },
   ];
-  const OWNED = ['transactions', 'recurrences', 'budgets', 'goals', 'goal_deposits', 'tags', 'lembrete_config', 'push_inscricoes', 'frases'];
+  const OWNED = ['transactions', 'budgets', 'tags', 'lembrete_config', 'push_inscricoes', 'frases'];
   const db = JSON.parse(sessionStorage.getItem('memdb') || 'null') || {
-    profiles: [{ id: 'u1', name: 'Matheus' }, { id: 'u2', name: 'ana.exemplo@email.com' }],
-    tags: [], transactions: [], recurrences: [], budgets: [], goals: [], goal_deposits: [],
+    profiles: [{ id: 'u1', name: 'Matheus' }, { id: 'u2', name: 'denise.exemplo1@email.com' }],
+    tags: [], transactions: [], budgets: [],
   };
   for (const t of ['lembrete_config', 'push_inscricoes', 'frases']) db[t] = db[t] || [];
   const save = () => sessionStorage.setItem('memdb', JSON.stringify(db));
@@ -46,11 +46,12 @@
         const row = { id: uid(), ...r };
         if (OWNED.includes(table)) { row.owner_id = row.owner_id || user.id; if (row.owner_id !== user.id) deny(); }
         if (table === 'tags') { row.created_by = user.id; row.archived = row.archived || false; row.parent_id = row.parent_id || null; }
-        if (table === 'transactions' && row.recurrence_id &&
-          db.transactions.some((t) => t.recurrence_id === row.recurrence_id && t.competence_date === row.competence_date))
-          throw new Error('Algo deu errado: duplicate key');
         return row;
       });
+      for (const r of list) {
+        if (db[table].some((x) => x.id === r.id)) throw new Error('Algo deu errado: duplicate key value violates unique constraint');
+        if (r.reembolso_de && ![...db.transactions, ...list].some((x) => x.id === r.reembolso_de)) throw new Error('Algo deu errado: violates foreign key constraint');
+      }
       db[table].push(...list); save(); return list.map((r) => ({ ...r }));
     },
     async update(table, id, campos) {
@@ -69,7 +70,7 @@
         const apagar = new Set([id, ...db.tags.filter((t) => t.parent_id === id).map((t) => t.id)]);
         db.tags = db.tags.filter((t) => !apagar.has(t.id));
         window.__memdb.tags = db.tags;
-        for (const t of [...db.transactions, ...db.recurrences]) if (apagar.has(t.tag_id)) t.tag_id = null;
+        for (const t of db.transactions) if (apagar.has(t.tag_id)) t.tag_id = null;
         const b = db.budgets.filter((x) => !apagar.has(x.tag_id)); db.budgets.length = 0; db.budgets.push(...b);
         save(); return;
       }

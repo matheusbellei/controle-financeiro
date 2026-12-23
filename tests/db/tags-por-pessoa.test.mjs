@@ -20,7 +20,7 @@ let t = {};
 before(() => {
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'postgres', '-Atqc', `drop database if exists ${DB}`]);
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'postgres', '-Atqc', `create database ${DB}`]);
-  run(readFileSync('tests/db/supabase-stub.sql', 'utf8') + execFileSync('git', ['show', '1004d1f:supabase/schema.sql'], { encoding: 'utf8' }) +
+  run(readFileSync('tests/db/supabase-stub.sql', 'utf8') + readFileSync('tests/db/schema-antigo.sql', 'utf8') +
     readFileSync('supabase/migracao-003-extraordinario-excluir-tags.sql', 'utf8') + readFileSync('supabase/migracao-004-extraordinario-parcial.sql', 'utf8'));
   psql(`insert into auth.users values ('${A}','matheus@x.com'),('${B}','denise@x.com')`);
   // Situação de hoje: lista única; uma tag criada pela Denise; os dois usam as tags.

@@ -14,9 +14,10 @@ class Doacoes(UITest):
         p.fill('#lanc-valor', '50'); p.fill('#lanc-desc', 'Igreja'); p.click('#lanc-salvar')
         p.wait_for_selector('#modal-fundo', state='hidden'); self.pronto()
         self.assertEqual(self.db('transactions')[0]['kind'], 'doacao')
+        self.detalhes()
         self.assertIn('R$ 50,00', p.inner_text('#resumo-doacoes').replace('\xa0', ' '))
         self.assertIn('R$ 50,00', p.inner_text('#resumo-saiu').replace('\xa0', ' '))  # Saiu soma a doação
-        self.assertIn('só gastos R$ 0,00', p.inner_text('#resumo-so-gastos').replace('\xa0', ' '))
+        self.assertIn('R$ 0,00', p.inner_text('#resumo-so-gastos').replace('\xa0', ' '))
         self.assertIn('-R$ 50,00', p.inner_text('#resumo-livre').replace('\xa0', ' '))
         self.assertIn('Igreja', p.inner_text('#lista-mes'))
 
@@ -26,15 +27,6 @@ class Doacoes(UITest):
         p.click('#novo-lancamento'); p.click('[data-tipo="doacao"]'); p.click('[data-pag="credito"]')
         p.fill('#lanc-valor', '100'); p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         self.assertEqual(self.db('transactions')[0]['competence_date'], '2026-12-10')
-
-    def test_doacao_recorrente(self):
-        self.login(); self.go('recorrentes')
-        p = self.page
-        p.click('#rec-novo'); p.click('#modal [data-tipo="doacao"]')
-        self.assertTrue(p.is_visible('#modal [data-pag="pix"]'))
-        p.fill('#rec-valor', '100'); p.fill('#rec-desc', 'Dízimo'); p.fill('#rec-dia', '10'); p.click('#rec-salvar')
-        p.wait_for_selector('#modal-fundo', state='hidden')
-        self.assertEqual(self.db('recurrences')[0]['kind'], 'doacao')
 
     def test_doacao_nos_graficos_e_no_ano(self):
         self.login()
@@ -108,8 +100,10 @@ class Graficos(UITest):
                            dict(name='Lazer', color='#C68B59', icon='movie', parent_id=None, archived=False, created_by='u1'),
                            dict(name='Velha', color='#C68B59', icon='tag', parent_id=None, archived=True, created_by='u1')])
 
-    def test_tags_aparecem_mesmo_sem_gasto(self):
+    def test_tags_sem_gasto_aparecem_ao_pedir(self):
         self.preparar(); self.go('dashboards')
+        self.assertEqual(self.page.locator('#graf-tag').count(), 0)
+        self.page.click('#dash-todas'); self.pronto()
         o = self.opcoes('graf-tag')
         self.assertEqual(sorted(o['labels']), ['Lazer', 'Moradia'])
         self.assertEqual(o['data'][0], [0, 0])
@@ -120,7 +114,7 @@ class Graficos(UITest):
         self.assertIn('Crie tags', self.page.inner_text('#tela-dashboards'))
 
     def test_eixo_vazio_vai_de_300_em_300(self):
-        self.preparar(); self.go('dashboards')
+        self.preparar(); self.go('dashboards'); self.page.click('#dash-todas'); self.pronto()
         y = self.opcoes('graf-evolucao')['y']
         self.assertEqual((y['min'], y['max'], y['ticks']['stepSize']), (0, 1500, 300))
         x = self.opcoes('graf-tag')['x']

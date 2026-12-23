@@ -21,8 +21,9 @@ class Casca(UITest):
         self.login()
         p = self.page
         p.click('#menu-botao')
-        for t in ['mes', 'dashboards', 'ano', 'metas', 'recorrentes', 'tags', 'config']:
+        for t in ['mes', 'orcamento', 'dashboards', 'ano', 'reembolsos', 'tags', 'config']:
             self.assertTrue(p.is_visible(f'[data-tela="{t}"]'), t)
+        for t in ['metas', 'recorrentes']: self.assertEqual(p.locator(f'[data-tela="{t}"]').count(), 0, t)
         p.click('#menu-sair')
         p.wait_for_selector('#tela-login', state='visible')
 

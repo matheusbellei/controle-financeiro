@@ -17,7 +17,7 @@ const as = (uid, sql) => psql(DB, `begin; set local role authenticated; set loca
 before(() => {
   psql('postgres', `drop database if exists ${DB}`);
   psql('postgres', `create database ${DB}`);
-  const antigo = execFileSync('git', ['show', '1004d1f:supabase/schema.sql'], { encoding: 'utf8' });
+  const antigo = readFileSync('tests/db/schema-antigo.sql', 'utf8');
   run(DB, readFileSync('tests/db/supabase-stub.sql', 'utf8') + antigo);
   run(DB, readFileSync('supabase/migracao-003-extraordinario-excluir-tags.sql', 'utf8'));
   psql(DB, `insert into auth.users values ('${A}','m@x.com'),('${B}','d@x.com')`);

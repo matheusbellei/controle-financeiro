@@ -34,7 +34,7 @@ class Config(UITest):
         data = json.loads(path.read_text())
         self.assertEqual(data['app'], 'controle-financas-pessoais')
         self.assertEqual(len(data['tabelas']['transactions']), 1)  # só os meus
-        for t in ['tags', 'transactions', 'recurrences', 'budgets', 'goals', 'goal_deposits', 'profiles']:
+        for t in ['tags', 'transactions', 'budgets', 'frases', 'lembrete_config', 'profiles']:
             self.assertIn(t, data['tabelas'])
 
     def test_exportar_csv(self):

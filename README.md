@@ -4,7 +4,8 @@ App de finanças pessoais para duas pessoas, num único arquivo (`index.html`), 
 
 - Lançamentos de gasto, receita e investimento, com tags, subtags e forma de pagamento
 - Crédito conta no dia 10 do mês seguinte; parcelado distribui as parcelas pelos meses
-- Recorrentes, orçamento por tag, metas de economia
+- Orçamento por tag, gasto extraordinário e reembolsos a receber
+- Tudo é lançado à mão: nada entra sozinho
 - Dashboards (gasto por tag, mês a mês, comparativo entre anos, aportes) e visão do ano
 - Cada conta vê e edita só os próprios dados, com as próprias tags (garantido no banco)
 - Lembrete diário por notificação, com frases sobre dinheiro (configurável por pessoa)
@@ -17,7 +18,7 @@ App de finanças pessoais para duas pessoas, num único arquivo (`index.html`), 
 
 1. No painel do Supabase, abra **SQL Editor → New query**.
 2. Cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**. Esperado: "Success. No rows returned".
-3. Confira com `select tablename, rowsecurity from pg_tables where schemaname='public';`: 10 tabelas, todas `true`.
+3. Confira com `select tablename, rowsecurity from pg_tables where schemaname='public';`: 7 tabelas, todas `true`.
 4. Em **Authentication → Users**, crie as contas (e-mail + senha, com **Auto Confirm User**).
 5. Em **Authentication → Sign In / Providers**, mantenha **Allow new users to sign up** desligado.
 
@@ -37,6 +38,7 @@ Rode esse arquivo no SQL Editor **antes** de usar a versão nova. Ele não apaga
 - `migracao-008-reembolsos.sql` — minha parte da compra e devoluções ligadas à compra (reembolsos a receber).
 - `migracao-009-devolucao-extraordinaria.sql` — devoluções de compras extraordinárias passam a ser extraordinárias também.
 - `migracao-010-cupom-e-abatimento.sql` — cupom de desconto e abatimento combinado nos reembolsos.
+- `migracao-011-sem-metas-e-recorrentes.sql` — remove metas e recorrentes. **Rode depois** de publicar a versão nova. Se houver algum registro nessas tabelas, para e não apaga nada.
 
 ### Lembrete diário (notificações)
 

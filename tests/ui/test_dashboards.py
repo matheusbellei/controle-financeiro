@@ -75,7 +75,7 @@ class Dash(UITest):
         self.preparar(); self.go('dashboards')
         dash = self.page.inner_text('#dash-total-gasto')
         self.go('mes')
-        self.assertEqual('só gastos ' + dash, self.page.inner_text('#resumo-so-gastos'))
+        self.detalhes(); self.assertEqual(dash, self.page.inner_text('#resumo-so-gastos'))
 
     def test_ano_mostra_12_meses_e_abre_o_mes(self):
         self.preparar(); self.go('ano')

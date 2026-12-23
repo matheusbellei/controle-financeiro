@@ -34,10 +34,10 @@ before(() => {
   psql('finteste', `insert into auth.users values ('${A}','matheus@x.com'),('${B}','ela@x.com')`);
 });
 
-test('as 10 tabelas existem com RLS ligado', () => {
+test('as 7 tabelas existem com RLS ligado', () => {
   const out = psql('finteste', "select tablename||':'||rowsecurity from pg_tables where schemaname='public' order by 1");
-  assert.equal(out, ['budgets:true', 'frases:true', 'goal_deposits:true', 'goals:true', 'lembrete_config:true', 'profiles:true',
-    'push_inscricoes:true', 'recurrences:true', 'tags:true', 'transactions:true'].join('\n'));
+  assert.equal(out, ['budgets:true', 'frases:true', 'lembrete_config:true', 'profiles:true',
+    'push_inscricoes:true', 'tags:true', 'transactions:true'].join('\n'));
 });
 
 test('novo usuário em auth.users ganha perfil com o e-mail como nome', () => {
@@ -74,15 +74,6 @@ test('tags: cada um cria, edita e exclui só as próprias', () => {
   assert.equal(psql('finteste', `select name from tags`), 'Moradia');
 });
 
-test('o mesmo recorrente não gera dois lançamentos na mesma competência', () => {
-  const r = as(A, `insert into recurrences(owner_id,kind,amount_cents,description,payment,day_of_month,start_month)
-                   values ('${A}','gasto',80000,'Aluguel','credito',5,'2026-11-01') returning id`);
-  const ins = `insert into transactions(owner_id,kind,amount_cents,description,purchase_date,competence_date,payment,recurrence_id)
-               values ('${A}','gasto',80000,'Aluguel','2026-11-05','2026-12-10','credito','${r}')`;
-  as(A, ins);
-  fails(() => as(A, ins), /duplicate key/);
-});
-
 test('tipo e pagamento só aceitam os valores combinados', () => {
   fails(() => as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date)
          values ('${A}','saque',1,'2026-11-02','2026-11-02')`), /check constraint/);
@@ -97,39 +88,15 @@ test('orçamento é um por pessoa e por tag', () => {
   as(B, `insert into budgets(owner_id,tag_id,monthly_cents) values ('${B}','${t}',50000)`);
 });
 
-test('mesmo recorrente não gera dois lançamentos no mesmo mês, mesmo com dia diferente', () => {
-  const r = as(A, `insert into recurrences(owner_id,kind,amount_cents,description,payment,day_of_month,start_month)
-                   values ('${A}','gasto',5000,'Internet','pix',20,'2026-11-01') returning id`);
-  as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,payment,recurrence_id)
-         values ('${A}','gasto',5000,'2026-11-20','2026-11-20','pix','${r}')`);
-  fails(() => as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,payment,recurrence_id)
-         values ('${A}','gasto',5000,'2026-11-22','2026-11-22','pix','${r}')`), /duplicate key/);
-});
-
-test('ninguém registra valor guardado na meta da outra pessoa', () => {
-  const g = as(A, `insert into goals(owner_id,name,target_cents) values ('${A}','Viagem',100000) returning id`);
-  fails(() => as(B, `insert into goal_deposits(goal_id,owner_id,amount_cents) values ('${g}','${B}',500)`), /row-level security/);
-  as(A, `insert into goal_deposits(goal_id,owner_id,amount_cents) values ('${g}','${A}',500)`);
-});
-
-test('ninguém cria lançamento usando o recorrente da outra pessoa', () => {
-  const r = as(A, `insert into recurrences(owner_id,kind,amount_cents,description,payment,day_of_month,start_month)
-                   values ('${A}','gasto',100,'Gym','pix',3,'2026-11-01') returning id`);
-  fails(() => as(B, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,payment,recurrence_id)
-         values ('${B}','gasto',100,'2026-12-03','2026-12-03','pix','${r}')`), /row-level security/);
-});
-
-test('doação é aceita como tipo de lançamento e de recorrente', () => {
+test('doação é aceita como tipo de lançamento', () => {
   as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,payment)
          values ('${A}','doacao',5000,'2026-11-03','2026-11-03','pix')`);
-  as(A, `insert into recurrences(owner_id,kind,amount_cents,description,payment,day_of_month,start_month)
-         values ('${A}','doacao',10000,'Dízimo','pix',10,'2026-11-01')`);
 });
 
 test('atualização 002 em um banco antigo passa a aceitar doação', () => {
   psql('postgres', 'drop database if exists finteste_mig');
   psql('postgres', 'create database finteste_mig');
-  const old = execFileSync('git', ['show', 'b061391:supabase/schema.sql'], { encoding: 'utf8' });
+  const old = readFileSync('tests/db/schema-antigo.sql', 'utf8').replaceAll(",'doacao'", '');
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'finteste_mig', '-v', 'ON_ERROR_STOP=1', '-q'],
     { input: readFileSync('tests/db/supabase-stub.sql', 'utf8') + old, stdio: ['pipe', 'pipe', 'pipe'] });
   psql('finteste_mig', `insert into auth.users values ('${A}','m@x.com')`);
@@ -151,7 +118,7 @@ test('lançamento pode ser marcado como extraordinário (padrão: não)', () => 
 test('atualização 003 adiciona extraordinário a um banco já em uso', () => {
   psql('postgres', 'drop database if exists finteste_mig3');
   psql('postgres', 'create database finteste_mig3');
-  const old = execFileSync('git', ['show', '1004d1f:supabase/schema.sql'], { encoding: 'utf8' });
+  const old = readFileSync('tests/db/schema-antigo.sql', 'utf8');
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'finteste_mig3', '-v', 'ON_ERROR_STOP=1', '-q'],
     { input: readFileSync('tests/db/supabase-stub.sql', 'utf8') + old, stdio: ['pipe', 'pipe', 'pipe'] });
   psql('finteste_mig3', `insert into auth.users values ('${A}','m@x.com')`);
@@ -164,9 +131,10 @@ test('atualização 003 adiciona extraordinário a um banco já em uso', () => {
 test('atualização 004 guarda quanto do lançamento é extraordinário', () => {
   psql('postgres', 'drop database if exists finteste_mig4');
   psql('postgres', 'create database finteste_mig4');
-  const old = execFileSync('git', ['show', 'HEAD:supabase/schema.sql'], { encoding: 'utf8' });
+  const old = readFileSync('tests/db/schema-antigo.sql', 'utf8');
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'finteste_mig4', '-v', 'ON_ERROR_STOP=1', '-q'],
     { input: readFileSync('tests/db/supabase-stub.sql', 'utf8') + old, stdio: ['pipe', 'pipe', 'pipe'] });
+  psqlFile('finteste_mig4', 'supabase/migracao-003-extraordinario-excluir-tags.sql');
   psqlFile('finteste_mig4', 'supabase/migracao-004-extraordinario-parcial.sql');
   psqlFile('finteste_mig4', 'supabase/migracao-004-extraordinario-parcial.sql');
   psql('finteste_mig4', `insert into auth.users values ('${A}','m@x.com')`);
@@ -176,4 +144,13 @@ test('atualização 004 guarda quanto do lançamento é extraordinário', () => 
 
 test('schema novo já tem a coluna de valor extraordinário', () => {
   as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,extraordinario,extraordinario_cents) values ('${A}','gasto',100,'2026-11-03','2026-11-03',true,40)`);
+});
+
+test('cor de tag só aceita #RRGGBB', () => {
+  fails(() => as(A, `insert into tags(name,color) values ('X','red;background:url(x)')`), /check constraint/);
+});
+
+test('visitante não chama a função interna de criar perfil', () => {
+  assert.equal(psql('finteste', `select has_function_privilege('anon','public.handle_new_user()','execute')`), 'f');
+  assert.equal(psql('finteste', `select has_function_privilege('authenticated','public.handle_new_user()','execute')`), 'f');
 });

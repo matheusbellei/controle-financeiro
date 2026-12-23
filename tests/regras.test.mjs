@@ -38,42 +38,6 @@ test('parcela única no crédito é igual a compra comum', () => {
   assert.equal(p[0].competence_date, '2026-12-10');
 });
 
-test('recorrente no dia 31 cai no último dia de fevereiro', () => {
-  assert.equal(R.recurrenceDateFor({ day_of_month: 31, payment: 'pix' }, '2026-02-01'), '2026-02-28');
-  assert.equal(R.recurrenceDateFor({ day_of_month: 31, payment: 'pix' }, '2028-02-01'), '2028-02-29');
-});
-test('recorrente no crédito segue a regra do dia 10', () => {
-  assert.equal(R.recurrenceDateFor({ day_of_month: 5, payment: 'credito' }, '2026-11-01'), '2026-12-10');
-});
-
-const rec = { id: 'r1', owner_id: 'u1', kind: 'gasto', amount_cents: 80000, description: 'Aluguel', tag_id: 't1',
-  payment: 'pix', day_of_month: 5, start_month: '2026-01-01', end_month: null, paused: false };
-test('recorrente pendente gera um lançamento no mês', () => {
-  const out = R.pendingRecurrences([rec], [], '2026-11-01');
-  assert.equal(out.length, 1);
-  assert.equal(out[0].competence_date, '2026-11-05');
-  assert.equal(out[0].purchase_date, '2026-11-05');
-  assert.equal(out[0].recurrence_id, 'r1');
-  assert.equal(out[0].amount_cents, 80000);
-  assert.equal(out[0].tag_id, 't1');
-});
-test('abrir o mês duas vezes não duplica o recorrente', () => {
-  const first = R.pendingRecurrences([rec], [], '2026-11-01');
-  deq(R.pendingRecurrences([rec], first, '2026-11-01'), []);
-});
-test('recorrente pausado, encerrado ou ainda não iniciado não gera nada', () => {
-  deq(R.pendingRecurrences([{ ...rec, paused: true }], [], '2026-11-01'), []);
-  deq(R.pendingRecurrences([{ ...rec, end_month: '2026-10-01' }], [], '2026-11-01'), []);
-  deq(R.pendingRecurrences([{ ...rec, start_month: '2026-12-01' }], [], '2026-11-01'), []);
-});
-test('recorrente no crédito comprado em novembro entra no mês de dezembro', () => {
-  const c = { ...rec, payment: 'credito', start_month: '2026-11-01' };
-  deq(R.pendingRecurrences([c], [], '2026-11-01'), []);
-  const dez = R.pendingRecurrences([c], [], '2026-12-01');
-  assert.equal(dez[0].purchase_date, '2026-11-05');
-  assert.equal(dez[0].competence_date, '2026-12-10');
-});
-
 test('resumo do mês: livre = receitas − gastos − investido', () => {
   const s = R.monthSummary([
     { kind: 'receita', amount_cents: 600000 }, { kind: 'gasto', amount_cents: 387000 },
@@ -130,18 +94,6 @@ test('valor digitado em reais vira centavos', () => {
   assert.equal(R.parseBRL('abc'), null);
 });
 
-test('recorrente já lançado no mês, com data editada, não é criado de novo', () => {
-  const editado = [{ recurrence_id: 'r1', competence_date: '2026-11-07' }];
-  deq(R.pendingRecurrences([rec], editado, '2026-11-01'), []);
-  deq(R.pendingRecurrences([{ ...rec, day_of_month: 10 }], editado, '2026-11-01'), []);
-});
-test('recorrente não é gerado em meses futuros (só até o mês atual)', () => {
-  deq(R.pendingRecurrences([rec], [], '2027-01-01', '2026-11-01'), []);
-  assert.equal(R.pendingRecurrences([rec], [], '2026-11-01', '2026-11-01').length, 1);
-  const c = { ...rec, payment: 'credito' };
-  assert.equal(R.pendingRecurrences([c], [], '2026-12-01', '2026-11-01').length, 1, 'crédito comprado em novembro já aparece em dezembro');
-  deq(R.pendingRecurrences([c], [], '2027-01-01', '2026-11-01'), []);
-});
 test('valor com ponto decimal (teclado do celular) não vira 100x', () => {
   assert.equal(R.parseBRL('48.90'), 4890);
   assert.equal(R.parseBRL('48.9'), 4890);
@@ -151,11 +103,11 @@ test('valor com ponto decimal (teclado do celular) não vira 100x', () => {
 });
 
 test('primeiro nome a partir do nome ou do e-mail', () => {
-  assert.equal(R.primeiroNome('ana.exemplo@email.com'), 'Denise');
+  assert.equal(R.primeiroNome('denise.exemplo1@email.com'), 'Denise');
   assert.equal(R.primeiroNome('exemplo'), 'Denise');
   assert.equal(R.primeiroNome('Ana Souza'), 'Denise');
   assert.equal(R.primeiroNome('MARCOS LIMA'), 'Matheus');
-  assert.equal(R.primeiroNome('exemplo@email.com'), 'Mterra');
+  assert.equal(R.primeiroNome('exemplo3500@email.com'), 'Exemplo');
   assert.equal(R.primeiroNome(''), '');
 });
 
@@ -378,4 +330,25 @@ test('reembolso: cupom fecha a pendência; combinado é só marca; saldo anterio
   assert.equal(R.cupomCents({}), 0);
   assert.equal(R.saldoAnterior([{ kind: 'receita', amount_cents: 1000 }, { kind: 'gasto', amount_cents: 300 }, { kind: 'doacao', amount_cents: 200 }]), 500);
   assert.equal(R.diaAnterior('2026-12-01'), '2026-11-30');
+});
+
+// ---------- devolução × extraordinário ----------
+const compraExtra = { id: 'c', kind: 'gasto', amount_cents: 100000, tag_id: 'a', competence_date: '2026-12-11', extraordinario: true, extraordinario_cents: 60000 };
+const devolve = (v, dia) => ({ id: 'd' + v, kind: 'gasto', amount_cents: -v, tag_id: 'a', competence_date: dia, reembolso_de: 'c' });
+const orcA = (txs, todas) => { const r = R.orcamentoPorTag(txs, [{ id: 'a' }], todas); return [r.comuns.get('a') || 0, r.extras.get('a') || 0]; };
+test('devolução abate primeiro do extraordinário; só o que passar abate do orçamento', () => {
+  deq(orcA([compraExtra, devolve(50000, '2026-12-14')]), [40000, 10000]);
+  deq(orcA([compraExtra, devolve(80000, '2026-12-14')]), [20000, 0]);
+  deq(orcA([compraExtra, devolve(40000, '2026-12-14'), devolve(30000, '2026-12-20')]), [30000, 0]);
+  deq(orcA([{ ...compraExtra, extraordinario_cents: null }, devolve(50000, '2026-12-14')]), [0, 50000], 'compra toda extraordinária');
+  deq(orcA([{ ...compraExtra, extraordinario: false }, devolve(50000, '2026-12-14')]), [50000, 0], 'compra comum: abate do orçamento');
+});
+test('jantar dividido: marcar a parte da outra pessoa como extraordinária deixa só a minha no orçamento', () => {
+  const jantar = { ...compraExtra, amount_cents: 18900, extraordinario_cents: 9450 };
+  deq(orcA([jantar]), [9450, 9450]);
+  deq(orcA([jantar, devolve(9450, '2026-12-14')]), [9450, 0]);
+});
+test('devolução em outro mês acha a compra no histórico', () => {
+  const d = devolve(50000, '2027-01-05');
+  deq(orcA([d], [compraExtra, d]), [0, -50000]);
 });

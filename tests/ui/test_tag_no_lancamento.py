@@ -81,10 +81,3 @@ class TagNoLancamento(UITest):
         p.select_option('#lanc-tag', '__nova__'); p.click('#nt-salvar')
         self.assertIn('Dê um nome', p.inner_text('#nt-erro'))
         self.assertEqual(len(self.db('tags')), 2)
-
-    def test_recorrente_tambem_cria_tag(self):
-        self.login(); self.go('recorrentes'); p = self.page
-        p.click('#rec-novo'); p.fill('#rec-valor', '100')
-        p.select_option('#rec-tag', '__nova__'); p.fill('#nt-nome', 'Streaming'); p.click('#nt-salvar')
-        self.assertEqual(p.input_value('#rec-tag'), self.tag('Streaming')['id'])
-        self.assertEqual(p.input_value('#rec-valor'), '100,00')

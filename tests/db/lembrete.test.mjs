@@ -18,10 +18,10 @@ const m005 = () => ler('supabase/migracao-005-privacidade.sql').replace('COLOQUE
 
 const bancos = {
   finlemb_novo: () => ler('supabase/schema.sql'),
-  finlemb_migrado: () => execFileSync('git', ['show', '1004d1f:supabase/schema.sql'], { encoding: 'utf8' }) + '\n' +
+  finlemb_migrado: () => readFileSync('tests/db/schema-antigo.sql', 'utf8') + '\n' +
     ler('supabase/migracao-003-extraordinario-excluir-tags.sql') + '\n' + ler('supabase/migracao-004-extraordinario-parcial.sql') + '\n' +
     // a 006 exatamente como foi entregue (e rodada no Supabase), depois a 006 atual, depois a 007 duas vezes
-    m005() + '\n' + execFileSync('git', ['show', 'caf9510:supabase/migracao-006-lembrete-diario.sql'], { encoding: 'utf8' }) + '\n' +
+    m005() + '\n' + readFileSync('tests/db/migracao-006-entregue.sql', 'utf8') + '\n' +
     ler('supabase/migracao-006-lembrete-diario.sql') + '\n' +
     ler('supabase/migracao-007-frases-de-personagens.sql') + '\n' + ler('supabase/migracao-007-frases-de-personagens.sql'),
 };

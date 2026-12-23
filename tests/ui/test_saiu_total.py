@@ -14,13 +14,13 @@ class SaiuSomaTudo(UITest):
     def t(self, sel):
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
-    def test_mes_saiu_e_a_soma_e_vem_depois_de_investido_e_doacoes(self):
+    def test_mes_saiu_e_a_soma(self):
         self.preparar()
-        rotulos = self.page.eval_on_selector_all('#tela-mes .resumo .rotulo', 'els => els.map(e => e.textContent)')
-        self.assertEqual(rotulos[:6], ['Saldo anterior', 'Entrou', 'Investido', 'Doações', 'Saiu', 'Livre planejado'])
+        self.detalhes()
         self.assertIn('R$ 4.710,94', self.t('#resumo-saiu'))
-        self.assertIn('só gastos R$ 3.300,94', self.t('#resumo-so-gastos'))
+        self.assertIn('R$ 3.300,94', self.t('#resumo-so-gastos'))
         self.assertIn('R$ 56,30', self.t('#resumo-livre'))  # entrou − saiu
+        self.assertIn('R$ 56,30', self.t('#resumo-resultado'))
 
     def test_ano_soma_igual(self):
         self.preparar()
