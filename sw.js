@@ -3,7 +3,7 @@
 // - Ícones, fontes e bibliotecas (CDN) vêm da cópia guardada, e são atualizados em segundo plano.
 // - Dados do Supabase e envios (POST, PATCH...) nunca passam pelo cache.
 // - Mostra o lembrete diário (notificação push) e abre o app quando a pessoa toca nele.
-const CACHE = 'financas-v1';
+const CACHE = 'financas-v2';
 const ESSENCIAIS = ['./', './index.html', './manifest.json', './icone-192.png', './icone-512.png'];
 
 function estrategia(req, origem) {
@@ -40,9 +40,10 @@ self.addEventListener('install', (ev) => {
   ev.waitUntil(caches.open(CACHE).then((c) => c.addAll(ESSENCIAIS)).then(() => self.skipWaiting()));
 });
 
+// Só apaga versões antigas deste app: o cofre do lembrete e os caches de outros apps do mesmo endereço ficam.
 self.addEventListener('activate', (ev) => {
   ev.waitUntil(caches.keys()
-    .then((nomes) => Promise.all(nomes.filter((n) => n !== CACHE).map((n) => caches.delete(n))))
+    .then((nomes) => Promise.all(nomes.filter((n) => /^financas-v\d+$/.test(n) && n !== CACHE).map((n) => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
 

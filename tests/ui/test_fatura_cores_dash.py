@@ -63,7 +63,7 @@ class Fatura(UITest):
 
     def test_editar_todas_as_parcelas_move_a_partir_da_fatura(self):
         self.login(); self.abrir_credito(); self.page.select_option('#lanc-parcelas', '3'); self.salvar()
-        self.page.locator('#lista-mes .item', has_text='parcela 1/3').locator('.editar').click()
+        self.page.locator('#lista-mes .item', has_text='1/3').locator('.editar').click()
         self.page.select_option('#lanc-escopo', 'todas')
         self.page.fill('#lanc-fatura', '2026-11-15'); self.salvar()
         self.assertEqual(sorted(t['competence_date'] for t in self.db('transactions')), ['2026-11-15', '2026-12-15', '2027-01-15'])

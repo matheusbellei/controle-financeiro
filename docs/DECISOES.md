@@ -127,15 +127,6 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
   - interface no Chrome com um banco em memória que imita o RLS.
   - *Se errado:* uma diferença em relação ao Supabase real só aparece no seu teste de uso.
 
-## Pendências pequenas (não corrigidas)
-- A cor da tag aceita texto livre. Vale travar no banco para aceitar só o formato #RRGGBB.
-- Arquivar uma tag-mãe esconde as subtags ativas do seletor.
-- A importação do backup para no meio se um recorrente do mês já foi recriado com outro id.
-- O texto de "Encerrar" indica o mês errado para recorrente no crédito.
-- Mudar mês ou ano nos Dashboards também muda o mês da tela Mês.
-- Importar na conta da Denise um backup antigo feito pela conta do Matheus falha nas tags (o id já existe, mas é dele).
-- O CSV não protege contra fórmulas (descrições que começam com =, +, - ou @).
-
 ## Ajustes de 30/11 — reembolsos
 - **Devolução é um gasto negativo ligado à compra** (`reembolso_de`), na tag e subtag da compra. Nunca vira receita nem cai em tag vazia.
 - **Conta o que voltou, na data em que voltou** (no cartão, a data do estorno). Enquanto não volta, a pendência continua contando como gasto na compra.
@@ -156,3 +147,21 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
 - **Cupom de desconto (11/12):** pendência fechada sem dinheiro. Fica na própria compra (`reembolso_cupom_cents`, `reembolso_cupom_data`), não é gasto negativo: não muda gasto nem saldo. Ao lançar a compra com o cupom, lançar já com o desconto aplicado.
 - **Abatido numa dívida futura (11/12):** só um combinado (`reembolso_combinado_cents`); a pendência segue aberta ("a abater em dívida futura"). Ao criar um gasto, o bloco "Abater combinado (N)" oferece "Abater R$ X de “compra” aqui?"; marcado, vira uma devolução comum (Pix, na data do gasto) e o combinado some. O app usa o nome da compra, sem campo "Quem?". Migração 010.
 - Limite conhecido: cupom registrado não tem tela de edição ainda.
+
+## Revisão de 23/12
+Onde algo acima disser o contrário, vale o que está aqui.
+
+- **Metas e Recorrentes saíram do app** (migração 011): toda movimentação é lançada à mão. "Metas de receita", no Orçamento, virou "Receitas esperadas". Backups antigos ainda importam; metas e recorrentes neles são ignorados.
+- **Devolução abate primeiro do extraordinário** da compra; só o que passar abate da parte comum. É calculado na hora, inclusive entre meses, e não depende mais de marcação na devolução (migração 009). *Uso:* para tirar do orçamento a parte de outra pessoa, marque essa parte como extraordinária; quando ela devolver, o extraordinário zera e a sua parte fica no orçamento. O app não faz isso sozinho.
+- **Tela Mês:** Saldo atual no topo; Entrou, Saiu e Resultado do mês (só o mês, sem o que veio de antes); o resto em "Ver detalhes". "Livre planejado" virou "Previsão para o fim do mês". Mês passado mostra "Fechou o mês com".
+- **Lista por dia**, com total; compras no crédito ficam juntas em "Fatura do cartão", na data da fatura. Ordenar por valor desliga os grupos. Devolução aparece em verde, com "+".
+- **Tocar na linha edita;** Excluir fica dentro da edição, sem confirmação, com "Desfazer" por 5 segundos. *Se errado:* depois dos 5 segundos, só o backup traz de volta.
+- **Lançamento:** a data fica no formulário; "Mais opções" tem só extraordinário e dividido. Salvar fica fixo embaixo. Crédito avisa em que mês caiu.
+- **Barra inferior** (Mês, Orçamento, +, Gráficos, Mais) no lugar do menu do topo.
+- **Reembolsos por compra:** parcelas dentro do mesmo cartão. Cupom e combinado podem ser removidos na edição da compra.
+- **Gráficos:** tags sem gasto ficam escondidas até tocar em "Ver as N sem gasto".
+- **Editar parcela** não muda tipo nem pagamento. Mudar a tag da compra leva as devoluções junto. Compra com devolução não muda de tipo.
+- **Nada duplica:** os ids nascem no formulário e o banco recusa a repetição. "Abater combinado" vai no máximo até o valor do gasto (no parcelado, da 1ª parcela); o resto continua combinado.
+- **Falha de rede** mostra o erro com "Tentar de novo", nunca um saldo incompleto. Sair apaga os dados da página. App aberto na virada do dia se atualiza ao voltar para ele.
+- **Backup** inclui frases próprias e o lembrete. O CSV protege textos que virariam fórmula.
+- **Arquivar uma tag-mãe** esconde também as subtags dela no lançamento; o app avisa.

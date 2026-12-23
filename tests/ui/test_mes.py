@@ -16,6 +16,7 @@ class Mes(UITest):
         self.page.wait_for_selector('#resumo-livre'); self.pronto()
 
     def texto(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
     def lancar(self, valor, desc, tag=None, pag=None, data=None, parcelas=None, tipo=None, estorno=False):
@@ -60,10 +61,10 @@ class Mes(UITest):
         p.click('[data-pag="credito"]'); p.select_option('#lanc-parcelas', '3')
         self.assertIn('10/11', p.inner_text('#lanc-aviso'))
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        self.assertIn('parcela 1/3', self.texto('#lista-mes'))
+        self.assertIn('1/3', self.texto('#lista-mes'))
         self.assertIn('R$ 100,00', self.texto('#resumo-saiu'))
-        self.ir_para('Dezembro 2026'); self.assertIn('parcela 2/3', self.texto('#lista-mes'))
-        self.ir_para('Janeiro 2027'); self.assertIn('parcela 3/3', self.texto('#lista-mes'))
+        self.ir_para('Dezembro 2026'); self.assertIn('2/3', self.texto('#lista-mes'))
+        self.ir_para('Janeiro 2027'); self.assertIn('3/3', self.texto('#lista-mes'))
         self.assertEqual(sorted(t['competence_date'] for t in self.db('transactions')), ['2026-11-10', '2026-12-10', '2027-01-10'])
 
     def test_credito_aparece_no_mes_seguinte(self):
@@ -90,27 +91,17 @@ class Mes(UITest):
         self.assertIn('R$ 0,00', self.texto('#resumo-saiu'))
         self.assertEqual(self.page.locator('[data-ver]').count(), 0)
 
-    def test_recorrente_nao_duplica(self):
-        self.preparar()
-        self.seed('recurrences', [dict(owner_id='u1', kind='gasto', amount_cents=150000, description='Aluguel', tag_id=None, payment='pix',
-                                       day_of_month=5, start_month='2026-01-01', end_month=None, paused=False)])
-        self.recarregar()
-        self.assertIn('Aluguel', self.texto('#lista-mes'))
-        self.page.click('#mes-seguinte'); self.page.click('#mes-anterior'); self.page.wait_for_timeout(200)
-        self.recarregar()
-        self.assertEqual(len([t for t in self.db('transactions') if t['competence_date'].startswith('2026-11')]), 1)
-
     def test_excluir_todas_as_parcelas(self):
         self.preparar(); self.recarregar()
         self.lancar('300', 'Tênis', pag='credito', data='2026-10-28', parcelas=3)
-        self.page.locator('#lista-mes .item', has_text='Tênis').locator('.excluir').click()
+        self.page.locator('#lista-mes .item', has_text='Tênis').locator('.editar').click(); self.page.click('#lanc-excluir')
         self.page.click('#excluir-todas'); self.page.wait_for_selector('#modal-fundo', state='hidden')
         self.assertEqual(self.db('transactions'), [])
 
     def test_excluir_so_esta_parcela(self):
         self.preparar(); self.recarregar()
         self.lancar('300', 'Tênis', pag='credito', data='2026-10-28', parcelas=3)
-        self.page.locator('#lista-mes .item', has_text='Tênis').locator('.excluir').click()
+        self.page.locator('#lista-mes .item', has_text='Tênis').locator('.editar').click(); self.page.click('#lanc-excluir')
         self.page.click('#excluir-so-esta'); self.page.wait_for_selector('#modal-fundo', state='hidden')
         self.assertEqual(len(self.db('transactions')), 2)
 
@@ -181,22 +172,23 @@ class SaldoHoje(UITest):
         self.page.reload(); self.page.wait_for_selector('#resumo-livre'); self.pronto()
 
     def texto(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
     def test_livre_planejado_e_saldo_atual(self):
         self.preparar()
-        self.assertIn('Livre planejado', self.texto('#tela-mes .resumo'))
+        self.assertIn('Previsão para o fim do mês', self.texto('#cartao-hoje'))
         self.assertIn('R$ 950,00', self.texto('#resumo-livre'))
-        self.assertIn('Saldo atual', self.texto('#tela-mes .resumo'))
+        self.assertIn('Saldo atual', self.texto('#cartao-hoje'))
         self.assertIn('R$ 850,00', self.texto('#resumo-hoje'))
         self.assertIn('até 02/11', self.texto('#cartao-hoje'))
 
     def test_saldo_atual_so_no_mes_atual(self):
         self.preparar()
         self.page.click('#mes-seguinte'); self.pronto()
-        self.assertEqual(self.page.locator('#resumo-hoje').count(), 0)
+        self.assertIn('Previsão para o fim do mês', self.texto('#cartao-hoje')); self.assertNotIn('Saldo atual', self.texto('#cartao-hoje'))
         self.page.click('#mes-anterior'); self.page.click('#mes-anterior'); self.pronto()
-        self.assertEqual(self.page.locator('#resumo-hoje').count(), 0)
+        self.assertIn('Fechou o mês com', self.texto('#cartao-hoje')); self.assertNotIn('Saldo atual', self.texto('#cartao-hoje'))
 
     def test_cabe_no_celular(self):
         self.preparar()

@@ -1,6 +1,7 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const PG = { host: process.env.PGTEST_HOST || '/var/tmp/pgtest', port: process.env.PGTEST_PORT || '5499' };
 const A = '11111111-1111-1111-1111-111111111111';
@@ -56,7 +57,7 @@ test('migração 008 roda sobre o banco antigo e pode ser repetida', () => {
   psql('postgres', 'create database finteste_reemb_mig');
   psqlFile('finteste_reemb_mig', 'tests/db/supabase-stub.sql');
   // Banco antigo: schema sem as colunas novas.
-  const antigo = execFileSync('git', ['show', 'HEAD:supabase/schema.sql'], { encoding: 'utf8' });
+  const antigo = readFileSync('tests/db/schema-antigo.sql', 'utf8');
   execFileSync('psql', ['-h', PG.host, '-p', PG.port, '-U', 'postgres', '-d', 'finteste_reemb_mig', '-v', 'ON_ERROR_STOP=1', '-q'],
     { input: antigo, stdio: ['pipe', 'pipe', 'pipe'] });
   psqlFile('finteste_reemb_mig', 'supabase/migracao-008-reembolsos.sql');

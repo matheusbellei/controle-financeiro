@@ -26,11 +26,9 @@ class Mascara(UITest):
 
     def test_outros_campos_de_dinheiro_tambem(self):
         self.login(); p = self.page
-        self.go('metas'); p.click('#meta-nova'); p.click('#meta-alvo'); p.keyboard.type('1000000')
-        self.assertEqual(p.input_value('#meta-alvo'), '10.000,00')
-        p.keyboard.press('Escape')
-        self.go('recorrentes'); p.click('#rec-novo'); p.click('#rec-valor'); p.keyboard.type('15000')
-        self.assertEqual(p.input_value('#rec-valor'), '150,00')
+        self.seed('tags', [dict(id='tg', name='Lazer', color='#C68B59', icon='tag', parent_id=None, archived=False)])
+        self.go('orcamento'); p.click('.orc-limite'); p.keyboard.type('15000')
+        self.assertEqual(p.input_value('.orc-limite'), '150,00')
 
 class Extraordinario(UITest):
     def preparar(self):
@@ -43,13 +41,13 @@ class Extraordinario(UITest):
     def test_opcao_sempre_visivel_no_novo_lancamento(self):
         self.preparar(); p = self.page
         p.click('#novo-lancamento')
-        self.assertTrue(p.is_visible('#lanc-extra'))
+        self.mais(); self.assertTrue(p.is_visible('#lanc-extra'))
         self.assertIn('extraordinário', p.inner_text('#campo-extra').lower())
 
     def test_extraordinario_fica_fora_da_barra_mas_conta_no_que_saiu(self):
         self.preparar(); p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '15.000'); p.fill('#lanc-desc', 'Implante capilar')
-        p.select_option('#lanc-tag', label='Estética'); p.check('#lanc-extra')
+        p.select_option('#lanc-tag', label='Estética'); self.mais(); p.check('#lanc-extra')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden'); self.pronto()
         self.assertTrue(self.db('transactions')[0]['extraordinario'])
         linha = p.locator(f'#orcamentos .orcamento[data-tag="{self.est}"]')
@@ -58,12 +56,12 @@ class Extraordinario(UITest):
         self.assertIn('+ R$ 15.000,00 extraordinário', txt)
         self.assertEqual(linha.locator('.barra.estourou').count(), 0)
         self.assertIn('R$ 15.000,00', p.inner_text('#resumo-saiu').replace('\xa0', ' '))
-        self.assertIn('Extraordinário', p.locator('#lista-mes .item', has_text='Implante').inner_text())
+        self.assertIn('extraordinário', p.locator('#lista-mes .item', has_text='Implante').inner_text())
 
     def test_parcelado_extraordinario_marca_todas(self):
         self.preparar(); p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '15.000'); p.click('[data-pag="credito"]')
-        p.select_option('#lanc-parcelas', '10'); p.check('#lanc-extra')
+        p.select_option('#lanc-parcelas', '10'); self.mais(); p.check('#lanc-extra')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         self.assertEqual([t['extraordinario'] for t in self.db('transactions')], [True] * 10)
 
@@ -181,7 +179,7 @@ class InvestimentoNoOrcamento(UITest):
     def test_totais_do_topo_continuam_separados(self):
         self.test_investimento_conta_na_barra_da_tag()
         self.go('mes')
-        self.assertIn('só gastos R$ 0,00', self.page.inner_text('#resumo-so-gastos').replace('\xa0', ' '))
+        self.detalhes(); self.assertIn('R$ 0,00', self.page.inner_text('#resumo-so-gastos').replace('\xa0', ' '))
         self.assertIn('R$ 600,00', self.page.inner_text('#resumo-investido').replace('\xa0', ' '))
         self.go('orcamento')
         self.assertIn('R$ 0,00', self.page.inner_text('#orc-gasto').replace('\xa0', ' '))
@@ -236,35 +234,35 @@ class ExtraParcial(UITest):
     def test_campo_aparece_ao_marcar_e_vem_com_o_total(self):
         self.preparar(); self.abrir(); p = self.page
         self.assertFalse(p.is_visible('#lanc-extra-valor'))
-        p.check('#lanc-extra')
+        self.mais(); p.check('#lanc-extra')
         self.assertTrue(p.is_visible('#lanc-extra-valor'))
         self.assertEqual(p.input_value('#lanc-extra-valor'), '15.500,00')
 
     def test_so_parte_fica_fora_do_orcamento(self):
         self.preparar(); self.abrir(); p = self.page
-        p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '15.000'); self.salvar()
+        self.mais(); p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '15.000'); self.salvar()
         t = self.db('transactions')[0]
         self.assertEqual((t['extraordinario'], t['extraordinario_cents']), (True, 1500000))
         linha = p.inner_text(f'#orcamentos .orcamento[data-tag="{self.est}"]').replace('\xa0', ' ')
         self.assertIn('R$ 500,00 de R$ 1.000,00', linha)
         self.assertIn('+ R$ 15.000,00 extraordinário', linha)
-        self.assertIn('Extraordinário: R$ 15.000,00', p.locator('#lista-mes .item', has_text='Implante').inner_text().replace('\xa0', ' '))
+        self.assertIn('R$ 15.000,00 extraordinário', p.locator('#lista-mes .item', has_text='Implante').inner_text().replace('\xa0', ' '))
 
     def test_tudo_extraordinario_nao_grava_valor_parcial(self):
-        self.preparar(); self.abrir(); self.page.check('#lanc-extra'); self.salvar()
+        self.preparar(); self.abrir(); self.mais(); self.page.check('#lanc-extra'); self.salvar()
         t = self.db('transactions')[0]
         self.assertTrue(t['extraordinario']); self.assertIsNone(t.get('extraordinario_cents'))
 
     def test_parte_maior_que_o_total_nao_salva(self):
         self.preparar(); self.abrir(valor='100'); p = self.page
-        p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '200'); p.click('#lanc-salvar')
+        self.mais(); p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '200'); p.click('#lanc-salvar')
         self.assertIn('não pode ser maior que o valor', p.inner_text('#lanc-erro'))
         self.assertEqual(self.db('transactions'), [])
 
     def test_parcelado_divide_a_parte_extraordinaria(self):
         self.preparar(); self.abrir(valor='300'); p = self.page
         p.click('[data-pag="credito"]'); p.select_option('#lanc-parcelas', '3')
-        p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '150'); self.salvar()
+        self.mais(); p.check('#lanc-extra'); p.fill('#lanc-extra-valor', '150'); self.salvar()
         ts = sorted(self.db('transactions'), key=lambda t: t['installment_n'])
         self.assertEqual([t['extraordinario_cents'] for t in ts], [5000, 5000, 5000])
 

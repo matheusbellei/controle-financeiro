@@ -23,7 +23,7 @@ function montar(db, sql) {
 }
 const bancos = {
   finpriv_novo: () => ler('supabase/schema.sql'),
-  finpriv_migrado: () => execFileSync('git', ['show', '1004d1f:supabase/schema.sql'], { encoding: 'utf8' }) + '\n' +
+  finpriv_migrado: () => readFileSync('tests/db/schema-antigo.sql', 'utf8') + '\n' +
     ler('supabase/migracao-003-extraordinario-excluir-tags.sql') + '\n' + ler('supabase/migracao-004-extraordinario-parcial.sql') + '\n' +
     ler('supabase/migracao-005-privacidade.sql').replace('COLOQUE-SEU-EMAIL-AQUI', 'matheus@x.com') + '\n' +
     ler('supabase/migracao-005-privacidade.sql').replace('COLOQUE-SEU-EMAIL-AQUI', 'matheus@x.com'),
@@ -35,12 +35,9 @@ for (const db of Object.keys(bancos)) {
 
   test(`[${db}] cada um lê só os próprios dados, inclusive as tags`, () => {
     const tag = as(A, `insert into tags(name) values ('Moradia') returning id`);
-    const rec = as(A, `insert into recurrences(owner_id,kind,amount_cents,day_of_month,start_month,tag_id) values ('${A}','gasto',100,5,'2026-11-01','${tag}') returning id`);
-    as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,tag_id,recurrence_id) values ('${A}','gasto',100,'2026-11-05','2026-11-05','${tag}','${rec}')`);
+    as(A, `insert into transactions(owner_id,kind,amount_cents,purchase_date,competence_date,tag_id) values ('${A}','gasto',100,'2026-11-05','2026-11-05','${tag}')`);
     as(A, `insert into budgets(owner_id,tag_id,monthly_cents) values ('${A}','${tag}',1000)`);
-    const meta = as(A, `insert into goals(owner_id,name,target_cents) values ('${A}','Viagem',1000) returning id`);
-    as(A, `insert into goal_deposits(goal_id,owner_id,amount_cents) values ('${meta}','${A}',10)`);
-    for (const t of ['transactions', 'recurrences', 'budgets', 'goals', 'goal_deposits']) {
+    for (const t of ['transactions', 'budgets']) {
       assert.equal(as(B, `select count(*) from ${t}`), '0', `Denise vê ${t} do Matheus`);
       assert.equal(as(A, `select count(*) from ${t}`), '1', `Matheus não vê os próprios ${t}`);
     }

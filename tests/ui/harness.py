@@ -59,6 +59,16 @@ class UITest(unittest.TestCase):
         p.wait_for_selector('#tela-mes', state='visible')
         self.pronto()
 
+    def mais(self):
+        # Abre "Mais opções" do lançamento (extraordinário e dividido ficam lá).
+        if self.page.get_attribute('#lanc-mais', 'aria-expanded') == 'false': self.page.click('#lanc-mais')
+
+    def filtros(self):
+        if self.page.is_hidden('#filtros-extra'): self.page.click('#mais-filtros')
+
+    def detalhes(self):
+        self.page.evaluate("document.querySelectorAll('#resumo-detalhes').forEach((d) => { d.open = true; })")
+
     def pronto(self):
         self.page.wait_for_selector('body:not([data-carregando])', state='attached')
 
@@ -81,6 +91,7 @@ class UITest(unittest.TestCase):
 
     def go(self, tela):
         p = self.page
-        p.click('#menu-botao'); p.click(f'[data-tela="{tela}"]')
+        if p.locator(f'#barra-nav [data-tela="{tela}"]').count(): p.click(f'#barra-nav [data-tela="{tela}"]')
+        else: p.click('#menu-botao'); p.click(f'#menu [data-tela="{tela}"]')
         p.wait_for_selector(f'#tela-{tela}', state='visible')
         self.pronto()

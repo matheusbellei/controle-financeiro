@@ -29,7 +29,7 @@ class FiltrosMes(UITest):
         self.assertIn('Entrou R$ 1.329,66', self.resumo())
 
     def test_filtrar_pagamento_mostra_o_total_filtrado(self):
-        self.preparar()
+        self.preparar(); self.filtros()
         self.page.select_option('#filtro-pag', 'credito')
         self.assertEqual(sorted(self.itens()), ['Churrasco', 'Cinema'])
         self.assertIn('2 lançamentos', self.resumo())
@@ -37,7 +37,7 @@ class FiltrosMes(UITest):
         self.assertNotIn('Entrou', self.resumo())
 
     def test_ordenar_por_valor(self):
-        self.preparar()
+        self.preparar(); self.filtros()
         self.page.select_option('#ordem-mes', 'maior')
         self.assertEqual(self.itens()[0], 'Salário')
         self.assertEqual(self.itens()[-1], 'Pão de queijo')
@@ -45,7 +45,7 @@ class FiltrosMes(UITest):
         self.assertEqual(self.itens()[0], 'Pão de queijo')
 
     def test_ordenar_por_data(self):
-        self.preparar()
+        self.preparar(); self.filtros()
         self.page.select_option('#ordem-mes', 'antiga')
         self.assertEqual(self.itens()[0], 'Churrasco')
         self.page.select_option('#ordem-mes', 'recente')
@@ -68,7 +68,7 @@ class FiltrosMes(UITest):
 
     def test_limpar_filtros(self):
         self.preparar(); p = self.page
-        p.select_option('#filtro-pag', 'pix'); p.click('#mais-filtros'); p.fill('#filtro-min', '100')
+        self.filtros(); p.select_option('#filtro-pag', 'pix'); p.fill('#filtro-min', '100')
         p.click('#limpar-filtros')
         self.assertEqual(len(self.itens()), 5)
         self.assertEqual(p.input_value('#filtro-pag'), '')

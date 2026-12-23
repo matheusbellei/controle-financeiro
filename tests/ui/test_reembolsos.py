@@ -12,6 +12,7 @@ class ReembolsosNaTelaMes(UITest):
         self.page.reload(); self.pronto()
 
     def t(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ').replace('\n', ' ')
 
     def devolucao_50(self):
@@ -20,23 +21,22 @@ class ReembolsosNaTelaMes(UITest):
 
     def test_reembolsos_a_receber_e_um_cartao_proprio(self):
         self.preparar([self.devolucao_50()])
-        self.assertIn('Reembolsos a receber R$ 25,00 1 item', self.t('#resumo-a-receber'))
+        self.assertIn('A receber deste mês R$ 25,00', self.t('#resumo-a-receber'))
         self.assertEqual(self.page.locator('#cartao-hoje #resumo-a-receber').count(), 0)
-        self.assertEqual(self.page.locator('.resumo .cartao').count() % 2, 0)  # 8 cards: fecha as linhas
 
     def test_devolucao_reduz_o_gasto_do_mes_e_nao_muda_o_saldo_pelo_que_falta(self):
         self.preparar([self.devolucao_50()])
-        self.assertIn('só gastos R$ 50,00', self.t('#resumo-so-gastos'))  # 100 − 50 devolvidos
+        self.assertIn('R$ 50,00', self.t('#resumo-so-gastos'))  # 100 − 50 devolvidos
 
     def test_item_mostra_devolvido_e_falta(self):
         self.preparar([self.devolucao_50()])
-        det = self.page.inner_text('.item:has(.desc:text-is("Minecraft")) .det').replace('\xa0', ' ')
-        self.assertIn('devolvido R$ 50,00', det)
-        self.assertIn('falta R$ 25,00', det)
+        det = self.page.inner_text('.item:has(.desc:text-is("Minecraft")) .notas').replace('\xa0', ' ')
+        self.assertIn('voltou R$ 50,00', det)
+        self.assertIn('falta voltar R$ 25,00', det)
 
     def test_sem_devolucao_tudo_menos_minha_parte_esta_a_receber(self):
         self.preparar()
-        self.assertIn('Reembolsos a receber R$ 75,00', self.t('#resumo-a-receber'))
+        self.assertIn('A receber deste mês R$ 75,00', self.t('#resumo-a-receber'))
         self.assertEqual(self.page.locator('.item .devolver').count(), 1)
 
     def test_registrar_devolucao_pela_lista(self):
@@ -53,9 +53,9 @@ class ReembolsosNaTelaMes(UITest):
         self.assertEqual(len(devs), 1)
         self.assertEqual(devs[0]['amount_cents'], -2500)
         self.assertEqual(devs[0]['description'], 'Devolução: Minecraft')
-        self.assertIn('Reembolsos a receber R$ 50,00', self.t('#resumo-a-receber'))  # 75 − 25 devolvidos
+        self.assertIn('A receber deste mês R$ 50,00', self.t('#resumo-a-receber'))  # 75 − 25 devolvidos
 
-    def test_devolucao_de_compra_extraordinaria_tambem_e_extraordinaria(self):
+    def test_devolucao_de_compra_extraordinaria_abate_do_extraordinario(self):
         self.preparar()
         c = next(r for r in self.db('transactions') if r['id'] == 'c1')
         self.page.evaluate("id => window.__TEST_STORE__.update('transactions', id, { extraordinario: true })", 'c1')
@@ -63,15 +63,15 @@ class ReembolsosNaTelaMes(UITest):
         self.page.click('.item:has(.desc:text-is("Minecraft")) .devolver')
         self.page.fill('#dev-valor', '25,00'); self.page.click('#dev-salvar')
         self.page.wait_for_selector('#dev-salvar', state='detached')
-        devs = [r for r in self.db('transactions') if r.get('reembolso_de') == 'c1']
-        self.assertTrue(devs[0].get('extraordinario'))
+        self.pronto(); self.go('orcamento')
+        self.assertIn('Extraordinários do mês: R$ 75,00', self.t('#orc-encaixe'))  # 100 − 25 devolvidos
+        self.assertIn('R$ 0,00', self.t('#orc-gasto'))
 
     def test_excluir_compra_apaga_as_devolucoes_ligadas(self):
         self.preparar([self.devolucao_50()])
-        self.page.click('.item:has(.desc:text-is("Minecraft")) .excluir')
-        self.assertIn('Também apaga as devoluções', self.t('#modal'))
-        self.page.click('#excluir-confirmar')
-        self.page.wait_for_selector('#modal', state='hidden')
+        self.page.click('.item:has(.desc:text-is("Minecraft")) .editar'); self.page.click('#lanc-excluir')
+        self.page.wait_for_selector('#modal', state='hidden'); self.pronto()
+        self.assertIn('excluído com 1 devolução', self.t('#aviso'))
         self.assertEqual([r for r in self.db('transactions') if r.get('reembolso_de')], [])
 
 
@@ -82,6 +82,7 @@ class MinhaParteNoFormulario(UITest):
         self.page.reload(); self.pronto()
 
     def t(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
     def test_campo_so_aparece_ao_marcar_e_sugere_metade(self):
@@ -89,14 +90,14 @@ class MinhaParteNoFormulario(UITest):
         p.click('#novo-lancamento')
         self.assertTrue(p.is_hidden('#campo-minha'))
         p.fill('#lanc-valor', '100,00')
-        p.check('#lanc-dividido')
+        self.mais(); p.check('#lanc-dividido')
         self.assertTrue(p.is_visible('#campo-minha'))
         self.assertEqual(p.input_value('#lanc-minha').replace('\xa0', ' '), '50,00')
         self.assertIn('Você fica com R$ 50,00 · vão te devolver R$ 50,00', self.t('#lanc-minha-resumo'))
 
     def test_atalho_nada_e_resumo_ao_digitar(self):
         p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.check('#lanc-dividido')
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); self.mais(); p.check('#lanc-dividido')
         p.click('[data-minha="nada"]')
         self.assertIn('vão te devolver R$ 100,00', self.t('#lanc-minha-resumo'))
         p.fill('#lanc-minha', '25,00')
@@ -105,7 +106,7 @@ class MinhaParteNoFormulario(UITest):
     def test_minha_parte_entra_no_banco(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Minecraft')
-        p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
+        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         rows = [r for r in self.db('transactions') if r.get('description') == 'Minecraft']
         self.assertEqual((rows[0]['amount_cents'], rows[0]['minha_parte_cents']), (10000, 2500))
@@ -120,20 +121,20 @@ class MinhaParteNoFormulario(UITest):
     def test_minha_parte_nao_pode_passar_do_valor(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
-        p.check('#lanc-dividido'); p.fill('#lanc-minha', '150,00'); p.click('#lanc-salvar')
+        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '150,00'); p.click('#lanc-salvar')
         self.assertIn('entre R$ 0,00 e o valor', self.t('#lanc-erro'))
 
     def test_marcado_e_vazio_pede_o_valor(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
-        p.check('#lanc-dividido'); p.fill('#lanc-minha', ''); p.click('#lanc-salvar')
+        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', ''); p.click('#lanc-salvar')
         self.assertIn('Informe quanto é seu', self.t('#lanc-erro'))
 
     def test_parcelado_divide_minha_parte_entre_as_parcelas(self):
         p = self.page
         p.click('#novo-lancamento'); p.click('[data-pag="credito"]')
         p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Mouse')
-        p.select_option('#lanc-parcelas', '2'); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
+        p.select_option('#lanc-parcelas', '2'); self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         rows = [r for r in self.db('transactions') if r.get('description') == 'Mouse']
         self.assertEqual(sorted(r['minha_parte_cents'] for r in rows), [1250, 1250])
@@ -141,7 +142,7 @@ class MinhaParteNoFormulario(UITest):
     def test_editar_compra_dividida_abre_marcado_e_desmarcar_limpa(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Jogo')
-        p.check('#lanc-dividido'); p.fill('#lanc-minha', '30,00')
+        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '30,00')
         p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
         p.click('.item:has(.desc:text-is("Jogo")) .editar')
         self.assertTrue(p.is_checked('#lanc-dividido'))
@@ -153,7 +154,7 @@ class MinhaParteNoFormulario(UITest):
     def test_estorno_antigo_nao_aparece_para_lancamento_novo(self):
         self.page.click('#novo-lancamento')
         self.assertTrue(self.page.is_hidden('#campo-estorno'))
-        self.assertTrue(self.page.is_visible('#campo-dividido'))
+        self.mais(); self.assertTrue(self.page.is_visible('#campo-dividido'))
 
 
 class TelaReembolsosAReceber(UITest):
@@ -168,6 +169,7 @@ class TelaReembolsosAReceber(UITest):
         self.page.reload(); self.pronto()
 
     def t(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
     def test_menu_leva_a_tela_com_o_que_falta_de_qualquer_mes(self):
@@ -175,10 +177,10 @@ class TelaReembolsosAReceber(UITest):
         self.page.click('#menu-botao'); self.page.click('#menu [data-tela="reembolsos"]')
         self.page.wait_for_selector('#reemb-total')
         self.assertIn('R$ 25,00', self.t('#reemb-total'))
-        itens = self.page.locator('#reemb-lista .item')
+        itens = self.page.locator('#reemb-lista .reemb')
         self.assertEqual(itens.count(), 1)
-        txt = itens.first.inner_text().replace('\xa0', ' ')
-        self.assertIn('Minecraft', txt); self.assertIn('falta R$ 25,00', txt); self.assertIn('devolvido R$ 50,00', txt)
+        txt = itens.first.inner_text().replace('\xa0', ' ').replace('\n', ' ')
+        self.assertIn('Minecraft', txt); self.assertIn('falta R$ 25,00', txt); self.assertIn('voltou R$ 50,00 de R$ 75,00', txt)
 
     def test_registrar_devolucao_na_tela_e_ela_esvazia(self):
         self.preparar()
@@ -256,14 +258,6 @@ class EditarDevolucaoESelecoes(UITest):
         self.assertTrue(p.input_value('#lanc-data').endswith('-15'))
         self.assertIn('15', p.inner_text('#lanc-data ~ .data-btn'))
 
-    def test_mes_da_meta_com_limpar(self):
-        self.login(); self.page.reload(); self.pronto(); p = self.page
-        p.click('#menu-botao'); p.click('#menu [data-tela="metas"]'); p.click('#meta-nova')
-        p.click('#meta-prazo ~ .data-btn'); p.click('.cal-grade.meses button >> nth=2')
-        self.assertRegex(p.input_value('#meta-prazo'), r'^\d{4}-03$')
-        p.click('#meta-prazo ~ .data-btn'); p.click('[data-limpar]')
-        self.assertEqual(p.input_value('#meta-prazo'), '')
-
 
 class SaldoAnteriorECombinados(UITest):
     def preparar(self, extra=()):
@@ -276,6 +270,7 @@ class SaldoAnteriorECombinados(UITest):
         self.page.reload(); self.pronto()
 
     def t(self, sel):
+        self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ').replace('\n', ' ')
 
     def test_saldo_anterior_soma_os_meses_antes_e_entra_no_livre_e_no_saldo_atual(self):
@@ -294,8 +289,8 @@ class SaldoAnteriorECombinados(UITest):
         row = next(r for r in self.db('transactions') if r['id'] == 'c1')
         self.assertEqual(row['reembolso_cupom_cents'], 2500)
         self.assertEqual(len([r for r in self.db('transactions') if r.get('reembolso_de')]), 0)  # nada de gasto negativo
-        self.assertIn('R$ 0,00', self.t('#resumo-a-receber'))
-        self.assertIn('só gastos R$ 150,00', self.t('#resumo-so-gastos'))  # 50 + 100, sem desconto
+        self.pronto(); self.assertEqual(self.page.locator('#resumo-a-receber').count(), 0)
+        self.assertIn('R$ 150,00', self.t('#resumo-so-gastos'))  # 50 + 100, sem desconto
 
     def test_abatido_deixa_combinado_e_abater_no_novo_gasto_vira_devolucao(self):
         self.preparar([dict(owner_id='u1', id='c1', kind='gasto', amount_cents=10000, minha_parte_cents=7500, description='Jogo',

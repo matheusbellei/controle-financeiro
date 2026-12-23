@@ -27,11 +27,11 @@ class Celular(UITest):
         ])
         self.seed('budgets', [dict(owner_id='u1', tag_id=t['Renda extra'], monthly_cents=50000)])
         largura = "() => document.documentElement.scrollWidth"
-        for tela in ['mes', 'dashboards', 'ano', 'metas', 'recorrentes', 'tags', 'config']:
+        for tela in ['mes', 'orcamento', 'dashboards', 'ano', 'reembolsos', 'tags', 'config']:
             self.go(tela)
             self.assertLessEqual(self.page.evaluate(largura), 390, tela)
         self.go('mes')
-        self.page.select_option('#filtro-tag', label='Renda extra'); self.pronto()
+        self.filtros(); self.page.select_option('#filtro-tag', label='Renda extra'); self.pronto()
         self.assertLessEqual(self.page.evaluate(largura), 390, 'filtro de subtag')
         self.page.click('#novo-lancamento')
         self.page.select_option('#lanc-tag', label='Renda extra')
@@ -52,7 +52,7 @@ class FiltroTag(UITest):
         self.preparar()
         self.assertEqual(self.opcoes('#filtro-tag'), ['Todas as tags', 'Academia', 'Renda extra', 'Saúde'])
         self.assertFalse(self.page.is_visible('#filtro-subtag'))
-        self.page.select_option('#filtro-tag', label='Academia'); self.pronto()
+        self.filtros(); self.page.select_option('#filtro-tag', label='Academia'); self.pronto()
         lista = self.page.inner_text('#lista-mes')
         self.assertIn('Mensalidade', lista); self.assertIn('Halter', lista); self.assertNotIn('Remédio', lista)
         self.assertTrue(self.page.is_visible('#filtro-subtag'))
@@ -63,7 +63,7 @@ class FiltroTag(UITest):
 
     def test_tag_sem_subtag_nao_mostra_segundo_filtro(self):
         self.preparar()
-        self.page.select_option('#filtro-tag', label='Saúde'); self.pronto()
+        self.filtros(); self.page.select_option('#filtro-tag', label='Saúde'); self.pronto()
         self.assertFalse(self.page.is_visible('#filtro-subtag'))
         self.assertIn('Remédio', self.page.inner_text('#lista-mes'))
 
@@ -104,17 +104,10 @@ class FormTag(UITest):
         self.assertEqual(self.page.input_value('#lanc-tag'), t['Renda extra'])
         self.assertEqual(self.page.input_value('#lanc-subtag'), t['Design'])
 
-    def test_recorrente_tambem_escolhe_tag_e_subtag(self):
-        self.login(); t = base_tags(self); self.go('recorrentes')
-        p = self.page
-        p.click('#rec-novo'); p.select_option('#rec-tag', label='Academia'); p.select_option('#rec-subtag', label='Mensalidade')
-        p.fill('#rec-valor', '100'); p.fill('#rec-dia', '5'); p.click('#rec-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        self.assertEqual(self.db('recurrences')[0]['tag_id'], t['Mensalidade'])
-
 class Privado(UITest):
     def test_sem_opcao_de_ver_a_outra_pessoa_em_nenhuma_tela(self):
         self.login()
-        for tela in ['mes', 'dashboards', 'ano', 'metas']:
+        for tela in ['mes', 'dashboards', 'ano', 'reembolsos']:
             self.go(tela)
             self.assertEqual(self.page.locator(f'#tela-{tela} [data-ver]').count(), 0, tela)
             self.assertNotIn('Denise', self.page.inner_text(f'#tela-{tela}'), tela)
@@ -137,13 +130,11 @@ class Privado(UITest):
     def test_backup_e_csv_so_com_os_meus_dados(self):
         self.login()
         self.seed('transactions', [tx('u1', 'gasto', 100, '2026-11-05', desc='meu'), tx('u2', 'gasto', 200, '2026-11-05', desc='dela')])
-        self.seed('goals', [dict(owner_id='u2', name='Dela', target_cents=100, deadline=None)])
         self.go('config')
         with self.page.expect_download() as d: self.page.click('#exportar-json')
         path = pathlib.Path(tempfile.mkdtemp()) / 'b.json'; d.value.save_as(path)
         dados = json.loads(path.read_text())['tabelas']
         self.assertEqual([x['description'] for x in dados['transactions']], ['meu'])
-        self.assertEqual(dados['goals'], [])
         self.assertEqual([x['id'] for x in dados['profiles']], ['u1'])
         with self.page.expect_download() as d: self.page.click('#exportar-csv')
         path = pathlib.Path(tempfile.mkdtemp()) / 'c.csv'; d.value.save_as(path)
