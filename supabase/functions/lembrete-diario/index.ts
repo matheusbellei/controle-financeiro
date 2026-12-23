@@ -104,6 +104,7 @@ async function enviarPush(linha, vapid, fetchFn) {
       Authorization: `vapid t=${jwt}, k=${vapid.publica}`,
     },
     body: corpo,
+    signal: AbortSignal.timeout(10000), // um serviço parado não segura os outros aparelhos
   });
   return resp.status;
 }
@@ -149,10 +150,12 @@ async function enviarTodos(linhas, env, fetchFn) {
     if (status >= 200 && status < 300) r.enviados++;
     else if (status === 404 || status === 410) {
       // O aparelho cancelou as notificações ou o app foi desinstalado: apaga a inscrição.
-      await fetchFn(`${base}/rest/v1/push_inscricoes?endpoint=eq.${encodeURIComponent(linha.endpoint)}`,
-        { method: 'DELETE', headers: cabecalhosBanco(secreta) });
-      r.removidos++;
-    } else { r.falhas++; console.error('push recusado', status, new URL(linha.endpoint).origin); }
+      try {
+        await fetchFn(`${base}/rest/v1/push_inscricoes?endpoint=eq.${encodeURIComponent(linha.endpoint)}`,
+          { method: 'DELETE', headers: cabecalhosBanco(secreta) });
+        r.removidos++;
+      } catch (e) { console.error('remoção', e); } // tenta de novo no próximo envio
+    } else { r.falhas++; console.error('push recusado', status, String(linha.endpoint).slice(0, 40)); }
   }
   return r;
 }

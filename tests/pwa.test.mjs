@@ -171,3 +171,11 @@ test('ícone transparente da notificação: PNG com todos os pixels invisíveis'
   const png = ler('icone-transparente.png');
   assert.equal(png[25], 6, 'PNG RGBA');
 });
+
+test('bibliotecas ficam no repositório, entram no cache e a página só fala com o Supabase', () => {
+  const html = ler('index.html').toString(), sw = ler('sw.js').toString();
+  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(scripts.length, 2);
+  for (const s of scripts) { assert.match(s, /^lib\//); assert.ok(ler(s).length > 50000); assert.ok(sw.includes(`'./${s}'`), s); }
+  assert.match(html, /connect-src 'self' https:\/\/qtgkpnejimlrkjdhrqfh\.supabase\.co;/);
+});

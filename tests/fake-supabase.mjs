@@ -17,8 +17,8 @@ export function fakeClient(response = { data: [], error: null }, auth = {}) {
     from: builder,
     auth: {
       signInWithPassword: async (c) => auth.signIn ? auth.signIn(c) : { data: { user: { id: 'u1', email: c.email } }, error: null },
-      signOut: async () => ({ error: null }),
-      getSession: async () => ({ data: { session: auth.session || null } }),
+      signOut: async (op) => { auth.saiu = op; return { error: null }; },
+      getSession: async () => ({ data: { session: auth.session || null }, error: auth.erro || null }),
       onAuthStateChange: (cb) => { auth.cb = cb; return { data: { subscription: { unsubscribe() {} } } }; },
     },
   };

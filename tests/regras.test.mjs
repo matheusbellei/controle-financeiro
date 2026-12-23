@@ -103,10 +103,10 @@ test('valor com ponto decimal (teclado do celular) não vira 100x', () => {
 });
 
 test('primeiro nome a partir do nome ou do e-mail', () => {
-  assert.equal(R.primeiroNome('denise.exemplo1@email.com'), 'Denise');
-  assert.equal(R.primeiroNome('exemplo'), 'Denise');
-  assert.equal(R.primeiroNome('Ana Souza'), 'Denise');
-  assert.equal(R.primeiroNome('MARCOS LIMA'), 'Matheus');
+  assert.equal(R.primeiroNome('ana.exemplo1@email.com'), 'Ana');
+  assert.equal(R.primeiroNome('ana.souza12'), 'Ana');
+  assert.equal(R.primeiroNome('Ana Souza'), 'Ana');
+  assert.equal(R.primeiroNome('MARCOS LIMA'), 'Marcos');
   assert.equal(R.primeiroNome('exemplo3500@email.com'), 'Exemplo');
   assert.equal(R.primeiroNome(''), '');
 });
@@ -139,8 +139,8 @@ test('comparativo entre anos: total por ano, ou o mesmo mês em cada ano', () =>
     { kind: 'gasto', amount_cents: 50, competence_date: '2025-02-03' },
     { kind: 'gasto', amount_cents: 300, competence_date: '2026-11-10' },
     { kind: 'receita', amount_cents: 999, competence_date: '2026-11-10' }];
-  deq(R.gastosPorAno(txs, [2025, 2026], null), [150, 300]);
-  deq(R.gastosPorAno(txs, [2025, 2026], 11), [100, 300]);
+  deq(R.valoresPorAno(txs, [2025, 2026], null, 'gastos'), [150, 300]);
+  deq(R.valoresPorAno(txs, [2025, 2026], 11, 'gastos'), [100, 300]);
 });
 
 test('somar meses mantém o dia (limitado ao fim do mês)', () => {

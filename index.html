@@ -17,14 +17,16 @@
 </script>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icone-180.png">
+<!-- A página só conversa com o Supabase e só roda código deste repositório; de fora, vêm só fontes e ícones. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https://qtgkpnejimlrkjdhrqfh.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <link rel="icon" type="image/png" href="icone-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finanças pessoais">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="lib/supabase-2.45.4.js"></script>
+<script src="lib/chart-4.4.1.js"></script>
 <style>
 /* === 1 ESTILOS === */
 :root {
@@ -127,7 +129,7 @@ button { cursor: pointer; }
 .negativo { color: var(--alerta); }
 
 /* Login */
-#tela-login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+.tela-cheia { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
 #tela-login .cartao { width: 100%; max-width: 360px; padding: 28px 22px; }
 #tela-login .marca { text-align: center; margin-bottom: 8px; }
 #tela-login .marca .ti { font-size: 40px; color: var(--mocha); }
@@ -179,7 +181,6 @@ main { max-width: 980px; margin: 0 auto; padding: 14px 16px 110px; }
 .nav-mes h1 { text-align: center; flex: 1; }
 .resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .resumo .cartao.livre { grid-column: 1 / -1; }
-.destaque-hoje { border: 1px solid var(--caramelo); }
 .resumo .cartao { padding: 10px 12px; }
 .resumo .rotulo { font-size: 12px; color: var(--texto-suave); }
 .resumo .valor { font-size: 17px; font-weight: 600; }
@@ -343,7 +344,10 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 </head>
 <body>
 <!-- === 2 ESTRUTURA === -->
-<section id="tela-login" hidden>
+<section id="sem-conexao" class="tela-cheia" hidden>
+  <div class="cartao vazio" role="alert"><p id="sem-conexao-texto"></p><button class="btn btn-principal" id="sem-conexao-tentar">Tentar de novo</button></div>
+</section>
+<section id="tela-login" class="tela-cheia" hidden>
   <form class="cartao" id="login-form" novalidate>
     <div class="marca"><i class="ti ti-wallet"></i><h1>Controle de Finanças Pessoais</h1><p class="suave">Entre com a sua conta</p></div>
     <label class="campo"><span>E-mail</span><input id="login-email" type="email" autocomplete="username" placeholder="voce@email.com"></label>
@@ -422,13 +426,19 @@ function createStore(client) {
       return user;
     },
     async signOut() {
-      const { error } = (await client.auth.signOut()) || {};
+      const { error } = (await client.auth.signOut({ scope: 'local' })) || {}; // só neste aparelho
       // Sem internet o Supabase mantém o login guardado: apaga daqui mesmo assim.
       if (error) try { for (const k of Object.keys(localStorage)) if (/^sb-.*-auth-token/.test(k)) localStorage.removeItem(k); } catch (e) { /* sem armazenamento */ }
       user = null;
     },
     async restoreSession() {
-      const { data } = await client.auth.getSession();
+      const semRede = () => new Error('Sem internet para abrir a sua conta. Você continua conectado neste aparelho.');
+      let guardada = false;
+      try { guardada = Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)); } catch (e) { /* sem armazenamento */ }
+      if (guardada && typeof navigator !== 'undefined' && navigator.onLine === false) throw semRede();
+      const { data, error } = await client.auth.getSession();
+      // Login vencido que não pôde ser renovado por falta de rede: continua guardado, não é caso de pedir a senha.
+      if (error && error.name === 'AuthRetryableFetchError') throw semRede();
       user = (data && data.session && data.session.user) || null;
       return user;
     },
@@ -446,7 +456,6 @@ function createStore(client) {
         if (filtros.competence_from) q = q.gte('competence_date', filtros.competence_from);
         if (filtros.competence_to) q = q.lte('competence_date', filtros.competence_to);
         if (filtros.owner_id) q = q.eq('owner_id', filtros.owner_id);
-        if (filtros.com_reembolso) q = q.not('reembolso_de', 'is', null);
         q = q.order(table === 'lembrete_config' ? 'owner_id' : 'id').range(from, from + PAGE - 1); // lembrete_config não tem id
         const page = check(await q) || [];
         all.push(...page);
@@ -636,7 +645,6 @@ function valoresPorAno(txs, anos, mes, medida) {
   return anos.map((a) => monthSummary(txs.filter((t) => Number(t.competence_date.slice(0, 4)) === a &&
     (!mes || Number(t.competence_date.slice(5, 7)) === mes)))[medida]);
 }
-function gastosPorAno(txs, anos, mes) { return valoresPorAno(txs, anos, mes, 'gastos'); }
 function acumular(valores) { let s = 0; return valores.map((v) => (s += v)); }
 
 // Escala dos eixos em reais: passos de R$ 300 até R$ 1.800; acima disso o passo cresce
@@ -649,7 +657,7 @@ function escalaEixo(maxReais) {
   }
 }
 
-// "denise.exemplo@email.com" → "Denise"; "Ana Souza" → "Denise".
+// "ana.souza@email.com" → "Ana"; "Ana Souza" → "Ana".
 function primeiroNome(nome) {
   const base = String(nome || '').split('@')[0];
   const primeiro = (base.split(/[\s._]+/).find((p) => p.replace(/\d+/g, '')) || '').replace(/\d+/g, '');
@@ -1615,6 +1623,7 @@ function abrirLancamentoCompleto(tx = null) {
         const devs = todas.filter((t) => t.reembolso_de);
         combinados = todas.filter((t) => t.kind === 'gasto' && !t.reembolso_de).map((t) => ({ t, v: combinadoCents(t, devs) })).filter((x) => x.v > 0);
       } catch (e) { combinados = []; }
+      if (!$('#abater-n', m)) return; // o formulário já foi fechado
       m.combinados = combinados;
       $('#abater-n', m).textContent = combinados.length;
       $('#abater-lista', m).innerHTML = combinados.map((x, i) => `<label style="display:flex; gap:8px; align-items:flex-start; margin:6px 0">
@@ -1625,7 +1634,7 @@ function abrirLancamentoCompleto(tx = null) {
 }
 
 // Grava compra e devoluções numa tacada só (ou entra tudo, ou nada). Os ids nascem com o formulário:
-// se a resposta se perder e a pessoa salvar de novo, o banco recusa a repetição e nada duplica.
+// se a resposta se perder e a pessoa salvar de novo, a primeira gravação é trocada pelo que está na tela agora.
 async function inserirUmaVez(linhas) {
   const m = $('#modal'), chaves = new Set(linhas.flatMap((l) => Object.keys(l)));
   m.ids = m.ids || [];
@@ -1635,7 +1644,12 @@ async function inserirUmaVez(linhas) {
     return linha;
   });
   try { await store.insert('transactions', iguais); }
-  catch (e) { if (!/duplicate key/i.test(e.message)) throw e; }
+  catch (e) {
+    if (!/duplicate key/i.test(e.message)) throw e;
+    const gravadas = new Set((await store.list('transactions')).map((t) => t.id));
+    for (const id of m.ids.filter((x) => gravadas.has(x))) await store.remove('transactions', id);
+    await store.insert('transactions', iguais);
+  }
 }
 async function salvarLancamento(tx, f) {
   if ($('#lanc-salvar').disabled) return; // já está gravando (Enter ou toque duplo)
@@ -1724,7 +1738,7 @@ async function salvarLancamento(tx, f) {
           await store.update('transactions', t.id, {
             description: campos.description, tag_id: campos.tag_id, purchase_date: data, ...extraCampo,
             ...('extraordinario_cents' in campos ? { extraordinario_cents: extraCentsDe(mudouValor ? valor : t.amount_cents) } : {}),
-            competence_date: addMonthsDay(primeira, t.installment_n - 1),
+            ...(competencia === tx.competence_date ? {} : { competence_date: addMonthsDay(primeira, t.installment_n - 1) }), // sem mexer na fatura, cada uma fica no seu dia
             ...('minha_parte_cents' in campos ? { minha_parte_cents: minha === null ? null : Math.round(((mudouValor ? valor : t.amount_cents) * minha) / valor) } : {}),
             ...(mudouValor ? { amount_cents: valor } : {}),
           });
@@ -1912,7 +1926,6 @@ const GRUPOS_ICONES = [
   ['Outros', ['star', 'flag', 'bell', 'calendar', 'clock', 'cloud', 'sun', 'umbrella', 'flower', 'leaf', 'tree', 'scissors',
     'shield', 'lock', 'world', 'rocket', 'bolt', 'alert-triangle', 'question-mark', 'dots', 'pin', 'bookmark', 'crown', 'anchor']],
 ];
-const ICONES_TAG = [...new Set(GRUPOS_ICONES.flatMap(([, lista]) => lista))];
 
 TELAS.tags = async function (el) {
   const [tags, budgets] = await Promise.all([store.list('tags'), store.list('budgets', { owner_id: state.user.id })]);
@@ -2255,7 +2268,7 @@ TELAS.orcamento = async function (el) {
         campo.defaultValue = campo.value;
         return true;
       });
-      if (ok) { avisar(novo ? 'Limite salvo' : 'Limite removido'); router.go('orcamento'); }
+      if (ok) { avisar(novo ? 'Limite salvo' : 'Limite removido'); if (state.tela === 'orcamento') router.go('orcamento'); }
       delete campo.dataset.salvando;
     };
     campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } });
@@ -2281,12 +2294,21 @@ function filtrosPadrao() {
 function carregarFiltros() {
   const padrao = filtrosPadrao();
   try {
-    const salvo = JSON.parse(localStorage.getItem('dash-filtros') || 'null');
+    let salvo = JSON.parse(localStorage.getItem('dash-filtros-2') || 'null');
+    if (!salvo) { // versão antiga gravava também o mês e o ano do dia: aproveita só o resto
+      salvo = JSON.parse(localStorage.getItem('dash-filtros') || 'null');
+      for (const f of Object.values(salvo || {})) { delete f.mes; delete f.ano; }
+    }
     if (salvo) for (const k of Object.keys(padrao)) Object.assign(padrao[k], salvo[k] || {});
   } catch (e) { /* sem armazenamento: usa o padrão */ }
   return padrao;
 }
-function salvarFiltros() { try { localStorage.setItem('dash-filtros', JSON.stringify(state.dashF)); } catch (e) { /* ignora */ } }
+// Mês e ano só ficam gravados se forem diferentes dos de hoje; assim, no mês seguinte os gráficos acompanham.
+function salvarFiltros() {
+  const atual = filtrosPadrao(), copia = JSON.parse(JSON.stringify(state.dashF));
+  for (const k of Object.keys(copia)) for (const c of ['mes', 'ano']) if (copia[k][c] === atual[k][c]) delete copia[k][c];
+  try { localStorage.setItem('dash-filtros-2', JSON.stringify(copia)); } catch (e) { /* ignora */ }
+}
 state.dash = { tagAberta: null };
 
 function selectHTML(id, opcoes, atual, rotulo) {
@@ -2328,7 +2350,6 @@ TELAS.dashboards = async function (el) {
 
   const formatos = (id, atual, opcoes) => selectHTML(id, opcoes, atual, 'Formato do gráfico');
   el.innerHTML = `
-    <div class="barra-titulo"></div>
     <div class="colunas">
       <div class="cartao"><h2>Gasto por tag</h2>
         <div class="chips filtros-graf">
@@ -2499,7 +2520,7 @@ TELAS.config = async function (el) {
     <div class="cartao" id="lembrete-cartao"><h2>Lembrete diário</h2><p class="suave">Carregando…</p></div>
     <div class="cartao" id="frases-cartao"><h2>Minhas frases</h2></div>
     <div class="cartao"><h2>Backup e exportação</h2>
-      <p class="suave">O backup em JSON guarda lançamentos, tags, limites, suas frases e o lembrete, e pode ser importado de volta. Guarde uma cópia de vez em quando (Drive, e-mail ou GitHub).</p>
+      <p class="suave">O backup em JSON guarda lançamentos, tags, limites, suas frases e o lembrete, e pode ser importado de volta. Ele tem todos os seus valores: guarde só em lugar seu, nunca num repositório público do GitHub.</p>
       <div class="chips"><button class="btn" id="exportar-json"><i class="ti ti-download"></i>Exportar backup (JSON)</button>
         <button class="btn" id="exportar-csv"><i class="ti ti-table-export"></i>Exportar lançamentos (CSV)</button></div>
       <label class="campo"><span>Importar backup (JSON) — só traz de volta o que estiver faltando</span>
@@ -2574,8 +2595,9 @@ const CAMPOS_LEMBRETE = Object.keys(LEMBRETE_PADRAO);
 // apaga do banco os que falham; se a pessoa pediu para receber aqui e a permissão continua concedida,
 // o app refaz e registra a inscrição sozinho, sem perguntar nada. Quem tocou em "Parar de receber" fica de fora.
 const CHAVE_APARELHO = 'lembrete-aparelho';
-function querReceberAqui() { try { return localStorage.getItem(CHAVE_APARELHO) === 'ligado'; } catch (e) { return false; } }
-function gravarQuerReceberAqui(sim) { try { localStorage.setItem(CHAVE_APARELHO, sim ? 'ligado' : 'desligado'); } catch (e) { /* ignora */ } }
+// Guarda quem ativou: outra conta que entrar neste aparelho só recebe se tocar em "Receber". ('ligado' é o formato antigo.)
+function querReceberAqui() { try { return ['ligado', state.user.id].includes(localStorage.getItem(CHAVE_APARELHO)); } catch (e) { return false; } }
+function gravarQuerReceberAqui(sim) { try { localStorage.setItem(CHAVE_APARELHO, sim ? state.user.id : 'desligado'); } catch (e) { /* ignora */ } }
 // Último endereço registrado, num cofre que o service worker também lê (sw.js, troca em segundo plano).
 async function guardarEnderecoParaOSW(endpoint) {
   try {
@@ -2601,6 +2623,7 @@ async function reconectarAparelho() {
   const minhas = filtrarDono(await store.list('push_inscricoes'));
   if (!minhas.some((i) => i.endpoint === sub.endpoint)) await registrarAparelho(sub);
   else await guardarEnderecoParaOSW(sub.endpoint);
+  gravarQuerReceberAqui(true);
   return sub;
 }
 
@@ -2783,13 +2806,11 @@ async function montarLembrete(el) {
     desenharDias(); marcarMudanca();
   }));
   $('#lembrete-salvar', el).addEventListener('click', salvar);
-  $('#lembrete-testar', el).addEventListener('click', async (ev) => {
+  $('#lembrete-testar', el).addEventListener('click', (ev) => umaVez(ev.currentTarget, async () => {
     if (alterado()) { status('Salve as alterações antes de testar.', true); return; }
-    ev.target.disabled = true;
     const res = await tentar(() => store.invokeFunction('lembrete-diario', { body: { acao: 'teste' } }));
     if (res) avisar(`Teste enviado para ${res.enviados} ${res.enviados === 1 ? 'aparelho' : 'aparelhos'}. Pode levar alguns segundos.`);
-    ev.target.disabled = false;
-  });
+  }));
 
   // ---- prévia (acompanha o rascunho) ----
   function desenharPrevia() {
@@ -2870,6 +2891,7 @@ async function importarBackup(tabelas) {
     const existentes = new Set(atuais.map((x) => x.id));
     let faltam = vindas.filter((x) => !existentes.has(x.id) && (t === 'tags' ? (!x.owner_id || x.owner_id === state.user.id) : x.owner_id === state.user.id));
     if (t === 'tags') faltam = faltam.sort((a, b) => (a.parent_id ? 1 : 0) - (b.parent_id ? 1 : 0)); // mães antes
+    if (t === 'budgets') faltam = faltam.filter((x) => !atuais.some((a) => a.tag_id === x.tag_id)); // um limite por tag: vale o atual
     if (t === 'transactions') faltam = faltam.sort((a, b) => (a.reembolso_de ? 1 : 0) - (b.reembolso_de ? 1 : 0)); // compras antes das devoluções
     if (t === 'transactions') r.jaExistiam += vindas.filter((x) => existentes.has(x.id) && x.owner_id === state.user.id).length;
     for (const linha of faltam) {
@@ -2986,6 +3008,7 @@ function ligarCasca() {
     if (document.visibilityState !== 'visible' || !state.user || !state.dia || state.dia === hoje || !$('#modal-fundo').hidden) return;
     if (mesISO().slice(0, 7) === state.dia.slice(0, 7)) hojeMes();
     state.dia = hoje;
+    state.dashF = null; // os gráficos relêem o mês e o ano
     router.go(state.tela);
   });
 }
@@ -3056,7 +3079,7 @@ function desenharGrafico(canvasId, tipo, labels, datasets, opcoes = {}) {
 /* === 7 INICIALIZACAO === */
 // window.__TEST_STORE__ só existe nos testes automáticos (banco em memória).
 const store = window.__TEST_STORE__ ||
-  createStore(window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY));
+  (window.supabase ? createStore(window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)) : null);
 
 // Notificações deste aparelho (Web Push). Nos testes, window.__TEST_PUSH__ simula o navegador.
 const pushAparelho = window.__TEST_PUSH__ || {
@@ -3095,8 +3118,12 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !win
 }
 
 (async function iniciar() {
+  $('#sem-conexao-tentar').addEventListener('click', () => location.reload());
+  const parar = (texto) => { $('#sem-conexao-texto').textContent = texto; $('#sem-conexao').hidden = false; };
+  if (!store) { parar('O app não carregou por completo. Verifique a internet.'); return; }
   ligarCasca();
-  const user = await tentar(() => store.restoreSession());
+  let user;
+  try { user = await store.restoreSession(); } catch (e) { parar(e.message || String(e)); return; }
   if (user) await entrouNoApp(user); else mostrarLogin();
   store.onAuthChange((u) => { if (!u && state.user) { state.user = null; mostrarLogin(); } });
 })();

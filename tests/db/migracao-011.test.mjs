@@ -7,6 +7,7 @@ const A = '11111111-1111-1111-1111-111111111111';
 const psql = (db, sql) => execFileSync('psql', ['-h', '/var/tmp/pgtest', '-p', '5499', '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1', '-Atq'],
   { input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
 const ler = (f) => readFileSync(f, 'utf8');
+const M012 = ler('supabase/migracao-012-lembrete-e-permissoes.sql');
 const M011 = ler('supabase/migracao-011-sem-metas-e-recorrentes.sql');
 
 // Banco como está em produção: a primeira versão mais todas as atualizações até a 010.
@@ -30,6 +31,12 @@ test('com as tabelas vazias, remove tudo, mantém os lançamentos e pode rodar d
   psql('finm11_mig', M011); psql('finm11_mig', M011);
   assert.equal(psql('finm11_mig', "select count(*) from information_schema.tables where table_name in ('recurrences','goals','goal_deposits')"), '0');
   assert.equal(psql('finm11_mig', 'select amount_cents from transactions'), '4890');
+});
+
+test('012: roda duas vezes e fecha o que sobrava', () => {
+  psql('finm11_mig', M012); psql('finm11_mig', M012);
+  for (const db of ['finm11_mig', 'finm11_novo'])
+    assert.equal(psql(db, "select count(*) from information_schema.role_table_grants where table_schema='public' and grantee in ('anon','authenticated') and privilege_type in ('TRUNCATE','REFERENCES','TRIGGER')"), '0', db);
 });
 
 test('banco atualizado fica igual ao banco novo (schema.sql)', () => {

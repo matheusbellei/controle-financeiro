@@ -1,10 +1,11 @@
 // Service worker do app instalável (PWA).
 // - A página (index.html) vem sempre da internet primeiro, para pegar a versão nova; sem internet, usa a cópia guardada.
-// - Ícones, fontes e bibliotecas (CDN) vêm da cópia guardada, e são atualizados em segundo plano.
+// - Ícones, fontes e bibliotecas (lib/) vêm da cópia guardada, e são atualizados em segundo plano.
 // - Dados do Supabase e envios (POST, PATCH...) nunca passam pelo cache.
 // - Mostra o lembrete diário (notificação push) e abre o app quando a pessoa toca nele.
-const CACHE = 'financas-v2';
-const ESSENCIAIS = ['./', './index.html', './manifest.json', './icone-192.png', './icone-512.png'];
+const CACHE = 'financas-v3';
+const ESSENCIAIS = ['./', './index.html', './manifest.json', './icone-192.png', './icone-512.png',
+  './lib/supabase-2.45.4.js', './lib/chart-4.4.1.js'];
 
 function estrategia(req, origem) {
   const url = new URL(req.url);

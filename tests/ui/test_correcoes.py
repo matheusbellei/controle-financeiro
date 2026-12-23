@@ -9,7 +9,7 @@ def tx(id, valor, dia, tag=None, kind='gasto', **k):
     return dict(dict(id=id, owner_id='u1', kind=kind, amount_cents=valor, description=id, purchase_date=dia, competence_date=dia,
                      tag_id=tag, payment='pix' if kind == 'gasto' else None), **k)
 
-class Correcoes(UITest):
+class Base(UITest):
     def preparar(self, txs=(), tags=(), limites=()):
         self.login()
         self.seed('tags', [dict(id=i, name=n, color='#C68B59', icon='tag', parent_id=None, archived=False) for i, n in tags])
@@ -20,6 +20,12 @@ class Correcoes(UITest):
     def fechou(self): self.page.wait_for_selector('#modal-fundo', state='hidden'); self.pronto()
     def linha(self, id): return next(t for t in self.db('transactions') if t['id'] == id)
 
+    def importar(self, tabelas):
+        f = pathlib.Path(tempfile.mkdtemp()) / 'b.json'; f.write_text(json.dumps(dict(app='controle-financas-pessoais', tabelas=tabelas)))
+        self.go('config'); self.page.set_input_files('#importar-json', str(f)); self.page.wait_for_selector('#importar-resultado:has-text("importado")')
+
+
+class Correcoes(Base):
     # ---- nada duplica ----
     def test_enter_duas_vezes_grava_uma(self):
         self.preparar(); p = self.page; p.evaluate(LENTO, 200)
@@ -177,10 +183,6 @@ class Correcoes(UITest):
         self.assertIn('Dezembro 2026', self.t('#mes-titulo'))
 
     # ---- backup e CSV ----
-    def importar(self, tabelas):
-        f = pathlib.Path(tempfile.mkdtemp()) / 'b.json'; f.write_text(json.dumps(dict(app='controle-financas-pessoais', tabelas=tabelas)))
-        self.go('config'); self.page.set_input_files('#importar-json', str(f)); self.page.wait_for_selector('#importar-resultado:has-text("importado")')
-
     def test_backup_com_devolucao_antes_da_compra_e_dados_antigos(self):
         self.preparar(tags=[('A', 'Lazer')])
         self.importar(dict(transactions=[tx('0dev', -500, '2026-11-02', reembolso_de='z'), dict(tx('z', 1000, '2026-11-01'), recurrence_id='r1', competence_month='2026-11-01')],
@@ -193,3 +195,71 @@ class Correcoes(UITest):
         self.preparar([tx('x', -100, '2026-11-01', description='=1+1')]); self.go('config')
         with self.page.expect_download() as d: self.page.click('#exportar-csv')
         self.assertIn(";-1,00;'=1+1;", pathlib.Path(d.value.path()).read_text(encoding='utf-8-sig'))
+
+
+class AvaliacaoDe2312(Base):
+    """Erros da avaliação de 23/12 à tarde."""
+
+    def salvar_corrigido(self, parcelas):
+        self.preparar(); p = self.page
+        p.evaluate("""() => { const s = window.__TEST_STORE__, f = s.insert.bind(s); let n = 0;
+          s.insert = async (...a) => { const r = await f(...a); if (!n++) throw new Error('Sem conexão com o banco.'); return r; }; }""")
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', '10'); p.click('#lanc-salvar'); p.wait_for_selector('#aviso.erro-aviso')
+        p.fill('#lanc-valor', '27'); p.click('[data-pag="credito"]'); p.select_option('#lanc-parcelas', parcelas); p.click('#lanc-salvar'); self.fechou()
+        return [t['amount_cents'] for t in self.db('transactions')]
+
+    def test_salvar_de_novo_vale_o_valor_corrigido(self): self.assertEqual(self.salvar_corrigido('1'), [2700])
+
+    def test_salvar_de_novo_agora_parcelado(self): self.assertEqual(self.salvar_corrigido('3'), [900] * 3)
+
+    def test_importar_com_limite_recriado(self):
+        self.preparar(tags=[('A', 'Casa')], limites=[dict(id='novo', owner_id='u1', tag_id='A', monthly_cents=500)])
+        self.importar(dict(budgets=[dict(id='velho', owner_id='u1', tag_id='A', monthly_cents=400)], frases=[dict(id='f', owner_id='u1', texto='Oi', autor='')]))
+        self.assertEqual([b['monthly_cents'] for b in self.db('budgets')], [500]); self.assertEqual(len(self.db('frases')), 1)
+
+    def test_biblioteca_que_nao_carrega_mostra_aviso(self):
+        p = self.page; p.route('**/lib/supabase*', lambda r: r.abort())
+        p.add_init_script("Object.defineProperty(window, '__TEST_STORE__', { get() { return undefined; }, set() {}, configurable: true })")
+        self.open(); p.wait_for_selector('#sem-conexao-tentar', state='visible'); self.assertIn('não carregou', self.t('#sem-conexao'))
+
+    def test_sem_internet_com_login_guardado_nao_pede_senha(self):
+        p = self.page
+        p.add_init_script("""{ let real; Object.defineProperty(window, '__TEST_STORE__', { configurable: true, get() { return real; },
+          set(v) { v.restoreSession = async () => { throw new Error('Sem internet para abrir a sua conta.'); }; real = v; } }); }""")
+        self.open(); p.wait_for_selector('#sem-conexao-tentar', state='visible'); self.assertTrue(p.is_hidden('#tela-login'))
+
+    def test_salvar_limite_nao_puxa_de_volta(self):
+        self.preparar(tags=[('A', 'Casa')]); self.go('orcamento'); p = self.page; p.evaluate(LENTO, 200)
+        p.fill('.orc-limite', '500,00'); p.click('#barra-nav [data-tela="mes"]'); p.wait_for_timeout(1500)
+        self.assertEqual(self.t('#cabecalho-titulo'), 'Mês'); self.assertEqual(self.db('budgets')[0]['monthly_cents'], 50000)
+
+    def test_editar_todas_mantem_as_faturas_do_dia_31(self):
+        ds = ['2026-10-31', '2026-11-30', '2026-12-31']
+        self.preparar([tx(f'p{i}', 1000, '2026-10-05', payment='credito', competence_date=d, installment_group='g', installment_n=i + 1, installment_total=3) for i, d in enumerate(ds)])
+        p = self.page; p.click('.item .editar'); p.fill('#lanc-desc', 'TV'); p.select_option('#lanc-escopo', 'todas'); p.click('#lanc-salvar'); self.fechou()
+        self.assertEqual([t['competence_date'] for t in self.db('transactions')], ds)
+        self.assertEqual({t['description'] for t in self.db('transactions')}, {'TV'})
+
+    def test_graficos_acompanham_o_mes_novo(self):
+        self.preparar(); p = self.page; self.go('dashboards'); p.select_option('#f-comp-formato', 'linhas'); self.pronto()
+        p.evaluate("""() => { const T = new Date('2027-01-05T09:00:00-03:00').getTime(), D = Date;
+          globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [T])); } static now() { return T; } };
+          document.dispatchEvent(new Event('visibilitychange')); }"""); self.pronto()
+        self.assertEqual((p.input_value('#f-tag-mes'), p.input_value('#f-tag-ano'), p.input_value('#f-comp-formato')), ('1', '2027', 'linhas'))
+
+    def test_aparelho_nao_passa_para_outra_conta_sozinho(self):
+        self.login(); p = self.page; self.go('config'); p.click('#lembrete-ativar-aparelho'); p.wait_for_selector('#lembrete-aparelho:has-text("Este aparelho recebe")')
+        p.click('#menu-botao'); p.click('#menu-sair'); p.fill('#login-email', 'ela@x.com'); p.fill('#login-senha', 'senha456'); p.click('#login-entrar')
+        p.wait_for_selector('#tela-mes', state='visible'); self.pronto(); p.wait_for_timeout(300)
+        self.assertEqual([i['owner_id'] for i in self.db('push_inscricoes')], ['u1'])
+        self.go('config'); p.click('#lembrete-ativar-aparelho'); p.wait_for_selector('#lembrete-aparelho:has-text("Este aparelho recebe")')
+        self.assertEqual([i['owner_id'] for i in self.db('push_inscricoes')], ['u2'])
+
+    def test_enviar_teste_pelo_icone_manda_um(self):
+        self.login(); p = self.page; self.seed('push_inscricoes', [dict(owner_id='u1', endpoint='x')]); self.go('config')
+        p.evaluate("""() => { window.__n = 0; const s = window.__TEST_STORE__; s.invokeFunction = async () => { window.__n++; await new Promise((r) => setTimeout(r, 200)); return { enviados: 1 }; };
+          const i = document.querySelector('#lembrete-testar i'); i.click(); i.click(); }"""); p.wait_for_timeout(400)
+        self.assertEqual(p.evaluate('__n'), 1)
+
+    def test_fechar_antes_de_a_lista_carregar(self):
+        self.preparar(); p = self.page; p.evaluate(LENTO, 200); p.click('#novo-lancamento'); p.click('#lanc-fechar'); p.wait_for_timeout(500)  # tearDown confere os erros

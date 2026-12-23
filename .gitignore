@@ -3,3 +3,10 @@ node_modules/
 __pycache__/
 /.*
 !/.gitignore
+
+# Dados e segredos: o repositório é público
+.env*
+*.pem
+*.key
+financas-*.json
+lancamentos-*.csv

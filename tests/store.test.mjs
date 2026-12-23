@@ -150,3 +150,14 @@ test('coluna que não existe não é confundida com a migração 006 faltando', 
   const client = fakeClient({ data: null, error: { message: 'column lembrete_config.id does not exist' } });
   await assert.rejects(makeStore(client).list('frases'), (e) => !/migracao-006/.test(e.message));
 });
+
+test('sair encerra só este aparelho', async () => {
+  const auth = {};
+  await makeStore(fakeClient(undefined, auth)).signOut();
+  assert.equal(auth.saiu.scope, 'local');
+});
+
+test('login vencido sem internet avisa, em vez de pedir a senha', async () => {
+  const s = makeStore(fakeClient(undefined, { erro: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } }));
+  await assert.rejects(() => s.restoreSession(), /Você continua conectado/);
+});

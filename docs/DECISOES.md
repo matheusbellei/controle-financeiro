@@ -165,3 +165,14 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **Falha de rede** mostra o erro com "Tentar de novo", nunca um saldo incompleto. Sair apaga os dados da página. App aberto na virada do dia se atualiza ao voltar para ele.
 - **Backup** inclui frases próprias e o lembrete. O CSV protege textos que virariam fórmula.
 - **Arquivar uma tag-mãe** esconde também as subtags dela no lançamento; o app avisa.
+
+## Avaliação de 23/12
+- **Bibliotecas em `lib/`** (Supabase 2.45.4 e Chart.js 4.4.1, copiadas dos pacotes oficiais do npm), em vez de um serviço externo. Para atualizar: trocar o arquivo, o nome no `index.html` e no `sw.js`, e subir a versão do cache.
+- **A página só envia dados ao Supabase** (Content-Security-Policy no `index.html`). *Se errado:* um serviço novo só funciona depois de entrar nessa lista.
+- **Sair** encerra só o aparelho em uso. Sem internet e com o login guardado, o app avisa em vez de pedir a senha.
+- **Salvar de novo depois de uma falha** troca a primeira gravação pelo que está na tela.
+- **Editar "Todas" as parcelas** só muda as faturas se a data da fatura mudar.
+- **Gráficos:** mês e ano só ficam gravados se forem diferentes dos atuais.
+- **Lembrete:** o aparelho é de quem tocou em "Receber". Outra conta que entrar nele precisa tocar também. Um aparelho com problema não segura os seguintes (limite de 10 segundos por envio).
+- **Banco (migração 012):** o fuso é só o de São Paulo e o endereço de notificação só pode ser de Google, Apple, Mozilla ou Microsoft. *Se errado:* um navegador com outro serviço não consegue ativar o lembrete.
+- **Repositório público:** sem nomes completos nem e-mails nos testes; o `.gitignore` barra backups, CSV e chaves.

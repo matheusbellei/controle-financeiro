@@ -73,15 +73,15 @@ for (const db of Object.keys(bancos)) {
 
   test(`[${db}] aparelho: registra pela função, troca de dono ao trocar de conta, e não grava direto`, () => {
     limpar();
-    as(A, `select registrar_inscricao('https://push.x/abc', 'chaveP', 'segredoA', 'Android')`);
-    assert.equal(as(A, `select endpoint || ' ' || aparelho from push_inscricoes`), 'https://push.x/abc Android');
-    as(B, `select registrar_inscricao('https://push.x/abc', 'chaveP2', 'segredoB', 'Android')`);
+    as(A, `select registrar_inscricao('https://fcm.googleapis.com/abc', 'chaveP', 'segredoA', 'Android')`);
+    assert.equal(as(A, `select endpoint || ' ' || aparelho from push_inscricoes`), 'https://fcm.googleapis.com/abc Android');
+    as(B, `select registrar_inscricao('https://fcm.googleapis.com/abc', 'chaveP2', 'segredoB', 'Android')`);
     assert.equal(as(A, `select count(*) from push_inscricoes`), '0');
     assert.equal(as(B, `select p256dh || ' ' || auth from push_inscricoes`), 'chaveP2 segredoB');
     fails(() => as(A, `insert into push_inscricoes (endpoint, p256dh, auth) values ('x','y','z')`), /permission denied/);
     as(A, `delete from push_inscricoes`);
     assert.equal(q(`select count(*) from push_inscricoes`), '1');
-    as(B, `delete from push_inscricoes where endpoint = 'https://push.x/abc'`);
+    as(B, `delete from push_inscricoes where endpoint = 'https://fcm.googleapis.com/abc'`);
     assert.equal(q(`select count(*) from push_inscricoes`), '0');
   });
 
@@ -94,11 +94,11 @@ for (const db of Object.keys(bancos)) {
   test(`[${db}] avisa no horário escolhido, uma vez por dia, só nos dias marcados`, () => {
     limpar();
     as(A, `insert into lembrete_config (ativo, hora, com_frase, mensagem) values (true, '21:00', false, 'Lança aí')`);
-    as(A, `select registrar_inscricao('https://push.x/celular', 'p', 'a', 'Android')`);
-    as(A, `select registrar_inscricao('https://push.x/pc', 'p', 'a', 'PC')`);
+    as(A, `select registrar_inscricao('https://fcm.googleapis.com/celular', 'p', 'a', 'Android')`);
+    as(A, `select registrar_inscricao('https://fcm.googleapis.com/pc', 'p', 'a', 'PC')`);
     assert.equal(devidos('20:50'), '', 'antes do horário');
     const r = devidos('21:05').split('\n').sort();
-    assert.deepEqual(r, [`${A}|https://push.x/celular|Hora de lançar os gastos|Lança aí`, `${A}|https://push.x/pc|Hora de lançar os gastos|Lança aí`]);
+    assert.deepEqual(r, [`${A}|https://fcm.googleapis.com/celular|Hora de lançar os gastos|Lança aí`, `${A}|https://fcm.googleapis.com/pc|Hora de lançar os gastos|Lança aí`]);
     assert.equal(devidos('21:20'), '', 'já avisou hoje');
     assert.equal(q(`select ultimo_envio from lembrete_config`), '2026-11-23');
     assert.equal(devidos('22:10', '2026-11-24'), '', 'passou da janela de 1 hora');
@@ -114,7 +114,7 @@ for (const db of Object.keys(bancos)) {
     limpar();
     for (const u of [A, B]) {
       as(u, `insert into lembrete_config (ativo, hora, com_frase) values (true, '21:00', false)`);
-      as(u, `select registrar_inscricao('https://push.x/${u}', 'p', 'a', '')`);
+      as(u, `select registrar_inscricao('https://fcm.googleapis.com/${u}', 'p', 'a', '')`);
     }
     as(B, `insert into transactions (owner_id, kind, amount_cents, purchase_date, competence_date, created_at)
            values ('${B}', 'gasto', 100, '2026-11-20', '2026-11-20', '2026-11-23 19:00:00-03')`);
@@ -129,7 +129,7 @@ for (const db of Object.keys(bancos)) {
   test(`[${db}] frase: entra no texto, respeita a origem e os autores desligados e não repete em seguida`, () => {
     limpar();
     as(A, `insert into lembrete_config (ativo, hora, mensagem) values (true, '08:00', 'Bom dia')`);
-    as(A, `select registrar_inscricao('https://push.x/a', 'p', 'a', '')`);
+    as(A, `select registrar_inscricao('https://fcm.googleapis.com/a', 'p', 'a', '')`);
     const corpo = (dia) => { q(`update lembrete_config set ultimo_envio = null`); return devidos('08:00', dia).split('|')[3]; };
     assert.match(corpo('2026-11-23'), /^Bom dia\n\n“.+” — .+$/);
 
@@ -151,9 +151,9 @@ for (const db of Object.keys(bancos)) {
 
   test(`[${db}] teste: avisa agora, sem marcar o dia; sem configuração usa a padrão`, () => {
     limpar();
-    as(B, `select registrar_inscricao('https://push.x/b', 'p', 'a', '')`);
+    as(B, `select registrar_inscricao('https://fcm.googleapis.com/b', 'p', 'a', '')`);
     const r = servico(`select endpoint, titulo, corpo from lembrete_teste('${B}')`);
-    assert.match(r, /^https:\/\/push\.x\/b\|Hora de lançar os gastos\|Leva um minuto/);
+    assert.match(r, /^https:\/\/fcm\.googleapis\.com\/b\|Hora de lançar os gastos\|Leva um minuto/);
     assert.equal(q(`select ativo::text || coalesce(ultimo_envio::text, '-') from lembrete_config where owner_id = '${B}'`), 'false-');
     as(B, `update lembrete_config set ativo = true, hora = '09:00'`);
     servico(`select * from lembrete_teste('${B}')`);
