@@ -42,6 +42,17 @@ test('cada cor dos temas em pixel tem a cena do celular e a larga, no tamanho qu
   }
 });
 
+test('cada cor dos temas em pixel tem as tiras da cena viva: celular e larga, de dia e de noite', () => {
+  const { TEMAS, EM_PIXEL } = carregar();
+  const ACONTECE = { reino: 28, castelo: 56, biblioteca: 44 }; // quadros do acontecimento, depois dos 24 da volta (js/cenas.js)
+  for (const t of TEMAS.filter((x) => EM_PIXEL.includes(x.id))) for (const [cor] of t.cores) for (const [nome, largura] of [['topo', 195], ['larga', 960]]) for (const hora of ['dia', 'noite']) {
+    const f = `temas/${t.id}-${cor}-${nome}-${hora}.webp`, b = ler(f);
+    assert.equal(b.toString('latin1', 12, 16), 'VP8L', `${f}: WebP sem perda`);
+    const n = b.readUInt32LE(21); // largura - 1 e altura - 1, em 14 bits cada
+    assert.deepEqual([(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1], [largura, 74 * (24 + ACONTECE[t.id])], f);
+  }
+});
+
 test('as letras de cada tema estão nos links da página', () => {
   const html = ler('index.html').toString(), { LETRAS } = carregar();
   for (const f of Object.values(LETRAS).flat()) assert.ok(html.includes(`family=${f.replaceAll(' ', '+')}`), f);

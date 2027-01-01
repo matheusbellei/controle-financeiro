@@ -96,6 +96,6 @@ Os dados continuam no Supabase, então é preciso internet para ver e salvar lan
   - testes da função de lembrete (`tests/webpush.test.mjs`), com o Supabase e os serviços de push simulados.
 - O `index.html` é dividido em 7 seções marcadas por comentários. Só a seção 3 (Armazenamento) fala com o banco.
 - Temas: `css/temas-cores.css` (paletas) e `css/temas-estampas.css` (desenhos pequenos) são cópias da agenda-estudos; `css/temas.css` aplica tudo às telas deste app; `js/temas.js` tem a lista, os desenhos em vetor e a escolha guardada.
-- Animações: `css/movimento.css` e `js/movimento.js` (as de uso) e `js/cenas.js` (a cena do alto do Mês).
+- Animações: `css/movimento.css` e `js/movimento.js` (as de uso) e `js/cenas.js` (a cena do alto do Mês, a mesma da agenda-estudos).
 - Mudou algo em `css/` ou `js/`? Suba `VERSAO` no `sw.js` e o `?v=` no `index.html` juntos.
 - Os testes de interface rodam com as animações desligadas. `MOV=tudo` liga; falham só os que leem a tela no meio de um movimento. `test_movimento.py` sempre roda com elas.

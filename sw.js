@@ -5,7 +5,7 @@
 // Imagem de temas/ que mudar ganha outro nome de arquivo.
 // - Dados do Supabase e envios (POST, PATCH...) nunca passam pelo cache.
 // - Mostra o lembrete diário (notificação push) e abre o app quando a pessoa toca nele.
-const VERSAO = 4;
+const VERSAO = 5;
 const CACHE = `financas-v${VERSAO}`;
 const ESSENCIAIS = ['./', './index.html', './manifest.json', './icone-neutro-192.png', './icone-neutro-512.png',
   './lib/supabase-2.45.4.js', './lib/chart-4.4.1.js',
