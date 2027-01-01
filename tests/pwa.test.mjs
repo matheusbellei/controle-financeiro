@@ -15,8 +15,8 @@ test('manifesto tem nome, cores, início e ícones para instalar', () => {
   assert.equal(m.display, 'standalone');
   assert.equal(m.start_url, './');
   assert.equal(m.scope, './');
-  assert.equal(m.theme_color, '#3B2416');
-  assert.equal(m.background_color, '#F5EBDD');
+  assert.equal(m.theme_color, '#24262B');
+  assert.equal(m.background_color, '#24262B');
   const tamanhos = m.icons.map((i) => i.sizes);
   assert.ok(tamanhos.includes('192x192') && tamanhos.includes('512x512'));
   assert.ok(m.icons.some((i) => (i.purpose || '').includes('maskable')));
@@ -27,13 +27,13 @@ test('manifesto tem nome, cores, início e ícones para instalar', () => {
 });
 
 test('ícone do iPhone existe com 180x180', () => {
-  assert.deepEqual(tamanhoPng('icone-180.png'), [180, 180]);
+  assert.deepEqual(tamanhoPng('icone-neutro-180.png'), [180, 180]);
 });
 
 test('index.html aponta para o manifesto e o ícone do iPhone', () => {
   const html = ler('index.html').toString();
   assert.match(html, /<link rel="manifest" href="manifest\.json">/);
-  assert.match(html, /<link rel="apple-touch-icon" href="icone-180\.png">/);
+  assert.match(html, /<link rel="apple-touch-icon" href="icone-neutro-180\.png">/);
   assert.match(html, /navigator\.serviceWorker\.register\('sw\.js'\)/);
 });
 
@@ -47,7 +47,7 @@ test('service worker: dados do Supabase e envios nunca vêm do cache', () => {
   assert.equal(d('https://qtgkpnejimlrkjdhrqfh.supabase.co/auth/v1/token', 'POST'), 'ignorar');
   assert.equal(d(`${origem}/controle-financeiro/`, 'GET', 'navigate'), 'rede-primeiro');
   assert.equal(d(`${origem}/controle-financeiro/index.html`), 'rede-primeiro');
-  assert.equal(d(`${origem}/controle-financeiro/icone-192.png`), 'cache-primeiro');
+  assert.equal(d(`${origem}/controle-financeiro/icone-neutro-192.png`), 'cache-primeiro');
   assert.equal(d('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'), 'cache-primeiro');
   assert.equal(d('https://fonts.gstatic.com/s/inter/v1.woff2'), 'cache-primeiro');
 });
@@ -174,8 +174,29 @@ test('ícone transparente da notificação: PNG com todos os pixels invisíveis'
 
 test('bibliotecas ficam no repositório, entram no cache e a página só fala com o Supabase', () => {
   const html = ler('index.html').toString(), sw = ler('sw.js').toString();
-  const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1]);
+  const scripts = [...html.matchAll(/<script src="(lib\/[^"]+)"/g)].map((m) => m[1]);
   assert.equal(scripts.length, 2);
+  assert.doesNotMatch(html, /<script src="https?:/);
   for (const s of scripts) { assert.match(s, /^lib\//); assert.ok(ler(s).length > 50000); assert.ok(sw.includes(`'./${s}'`), s); }
   assert.match(html, /connect-src 'self' https:\/\/qtgkpnejimlrkjdhrqfh\.supabase\.co;/);
+});
+
+test('css e js do app: existem, entram no cache e têm a mesma versão no endereço e no service worker', () => {
+  const html = ler('index.html').toString(), eventos = {}, guardados = [];
+  const ctx = { URL, Promise, Response: class {}, fetch() {}, caches: { open: async (nome) => { ctx.nome = nome; return { addAll: async (l) => { guardados.push(...l); } }; } },
+    self: { addEventListener: (n, fn) => { eventos[n] = fn; }, skipWaiting() {} } };
+  vm.createContext(ctx);
+  vm.runInContext(ler('sw.js').toString(), ctx);
+  eventos.install({ waitUntil() {} });
+  const usados = [...html.matchAll(/(?:href|src)="((?:css|js)\/[^"]+)"/g)].map((m) => m[1]);
+  return new Promise((ok) => { setTimeout(ok, 0); }).then(() => {
+    const versao = /v(\d+)$/.exec(ctx.nome)[1];
+    assert.equal(usados.length, 7);
+    for (const u of usados) {
+      assert.ok(u.endsWith(`?v=${versao}`), `${u}: a versão do endereço tem de ser a do sw.js (${versao})`);
+      assert.ok(existsSync(new URL(u.split('?')[0], raiz)), u);
+      assert.ok(guardados.includes(`./${u}`), `${u} fora do cache`);
+    }
+    for (const g of guardados) assert.ok(g === './' || existsSync(new URL(g.split('?')[0], raiz)), `${g} não existe: a instalação do app falharia`);
+  });
 });

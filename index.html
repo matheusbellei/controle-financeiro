@@ -6,24 +6,37 @@
 <title>Controle de Finanças Pessoais</title>
 <meta name="theme-color" content="#3B2416">
 <script>
-  // Tema antes de desenhar a página (evita piscar no claro). Valores: auto | claro | escuro.
+  // Aparência e animações antes de desenhar a página (evita piscar). Quem troca depois são js/temas.js e js/movimento.js.
   (function () {
-    var t = 'auto';
-    try { t = localStorage.getItem('tema') || 'auto'; } catch (e) {}
-    if (t === 'claro' || t === 'escuro') document.documentElement.setAttribute('data-tema', t);
-    var escuro = t === 'escuro' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', escuro ? '#2B1E16' : '#3B2416');
+    var r = document.documentElement, t = 'auto', v = null, barra = '', mov = '';
+    try {
+      t = localStorage.getItem('tema') || 'auto'; v = JSON.parse(localStorage.getItem('financas-visual') || 'null');
+      barra = localStorage.getItem('financas-barra') || ''; mov = localStorage.getItem('financas-animacoes') || '';
+    } catch (e) {}
+    var media = function (m) { return !!window.matchMedia && matchMedia(m).matches; };
+    var escuro = t === 'escuro' || (t === 'auto' && media('(prefers-color-scheme: dark)'));
+    if (v && v.cor) {
+      r.dataset.visual = v.tema; r.dataset.cor = v.cor; if (v.desenho) r.dataset.desenho = v.desenho;
+      r.dataset.tema = escuro ? 'escuro' : 'claro';
+    } else {
+      barra = '';
+      if (t === 'claro' || t === 'escuro') r.dataset.tema = t;
+    }
+    r.dataset.mov = /^(tudo|uso|nada)$/.test(mov) ? mov : media('(prefers-reduced-motion: reduce)') ? 'nada' : 'tudo';
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', barra || (escuro ? '#2B1E16' : '#3B2416'));
   })();
 </script>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-neutro-180.png">
 <!-- A página só conversa com o Supabase e só roda código deste repositório; de fora, vêm só fontes e ícones. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src https://fonts.gstatic.com https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'self' https://qtgkpnejimlrkjdhrqfh.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
-<link rel="icon" type="image/png" href="icone-192.png">
+<link rel="icon" type="image/png" href="icone-neutro-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Finanças pessoais">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&family=Alegreya+Sans:wght@500;700&family=Bitter:wght@500..700&family=El+Messiri:wght@600&family=Gabriela&family=Grenze:wght@400;600&family=Grenze+Gotisch:wght@600&family=Jersey+10&family=Jost:wght@500..600&family=Nunito:wght@500;700&family=Outfit:wght@400..600&family=Young+Serif&display=swap">
+<!-- Letras do Sumi-ê com text=: só os caracteres usados. Sem isso, o Google manda centenas de fatias japonesas e atrasa a abertura em todos os temas. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap&text=%20!%22%23$%25%26'()*%2B,-./0123456789:;%3C=%3E?@ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%C2%A1%C2%A2%C2%A3%C2%A4%C2%A5%C2%A6%C2%A7%C2%A8%C2%A9ª%C2%AB%C2%AC%C2%AE%C2%AF%C2%B0%C2%B1²³%C2%B4µ%C2%B6%C2%B7%C2%B8¹º%C2%BB¼½¾%C2%BFÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ%C3%97ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö%C3%B7øùúûüýþÿ%E2%80%93%E2%80%94%E2%80%98%E2%80%99%E2%80%9C%E2%80%9D%E2%80%A2%E2%80%A6%E2%80%B9%E2%80%BA%E2%82%ACŒœ日月火水木金土学">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
 <script src="lib/supabase-2.45.4.js"></script>
 <script src="lib/chart-4.4.1.js"></script>
@@ -37,7 +50,10 @@
   --texto: #3B2416; --barra: #3B2416; --sobre-barra: #FBF6EF; --sobre-cor: #FBF6EF;
   --principal: #3B2416; --sobre-principal: #FBF6EF; --principal-hover: #6F4E37;
   --borda-campo: #D9BFA0; --atencao: #A65E12; --sobra: #B9CFA0; --grafico-forte: #3B2416;
-  --sobre-barra-suave: #E8D3B9; --sobre-alerta: #FFFFFF; --chip-ativo: #6F4E37;
+  --sobre-barra-suave: #E8D3B9; --sobre-alerta: #FFFFFF; --chip-ativo: #6F4E37; --sobre-chip: var(--sobre-barra); --sombra-rgb: 59, 36, 22;
+  /* gráficos */
+  --serie-entrou: #5B7A3A; --serie-saiu: #C68B59; --serie-investido: #3B2416; --serie-doado: #9C6644;
+  --graf-atual: var(--grafico-forte); --graf-outros: #C68B59; --graf-aporte: var(--mocha);
   color-scheme: light;
   --fonte: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --fonte-titulo: 'Fraunces', Georgia, serif;
@@ -49,7 +65,7 @@
     --texto: #F2E6D8; --barra: #2B1E16; --sobre-barra: #F2E6D8;
     --principal: #F2E6D8; --sobre-principal: #241A14; --principal-hover: #E8D3B9;
     --borda-campo: #5A4232; --atencao: #E0A05A; --sobra: #4E6B3A; --grafico-forte: #E8D3B9;
-    --sobre-barra-suave: #C9B29A; --sobre-alerta: #241A14; --chip-ativo: #6B4C38;
+    --sobre-barra-suave: #C9B29A; --sobre-alerta: #241A14; --chip-ativo: #6B4C38; --serie-investido: #E8D3B9;
     color-scheme: dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -59,7 +75,7 @@
     --texto: #F2E6D8; --barra: #2B1E16; --sobre-barra: #F2E6D8;
     --principal: #F2E6D8; --sobre-principal: #241A14; --principal-hover: #E8D3B9;
     --borda-campo: #5A4232; --atencao: #E0A05A; --sobra: #4E6B3A; --grafico-forte: #E8D3B9;
-    --sobre-barra-suave: #C9B29A; --sobre-alerta: #241A14; --chip-ativo: #6B4C38;
+    --sobre-barra-suave: #C9B29A; --sobre-alerta: #241A14; --chip-ativo: #6B4C38; --serie-investido: #E8D3B9;
     color-scheme: dark;
   }
 }
@@ -74,54 +90,50 @@ input, select, textarea { font-size: 16px; }
 input::placeholder, textarea::placeholder { color: var(--texto-suave); opacity: 1; }
 input[type=checkbox] { width: 20px !important; height: 20px; flex: none; accent-color: var(--chip-ativo); }
 :focus-visible { outline: 2px solid var(--caramelo); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 button { cursor: pointer; }
 .ti { font-size: 20px; vertical-align: -3px; }
 
 /* Botões e campos */
-.btn { border: 1px solid var(--latte); background: var(--espuma); border-radius: 10px; padding: 9px 14px; display: inline-flex; align-items: center; gap: 6px; }
-.btn:hover { border-color: var(--caramelo); }
+.btn { border: 1px solid var(--latte); background: var(--espuma); border-radius: var(--r10, 10px); padding: 9px 14px; display: inline-flex; align-items: center; gap: 6px; }
 .btn-principal { background: var(--principal); color: var(--sobre-principal); border-color: var(--principal); font-weight: 600; }
-.btn-principal:hover { background: var(--principal-hover); }
 .btn-perigo { color: var(--alerta); }
-.btn-icone { border: none; background: none; min-width: 44px; min-height: 44px; padding: 6px; border-radius: 8px; color: var(--mocha); }
-.btn-icone:hover { background: var(--latte); }
+.btn-icone { border: none; background: none; min-width: 44px; min-height: 44px; padding: 6px; border-radius: var(--r8, 8px); color: var(--mocha); }
 .campo { display: block; margin-top: 12px; }
 .campo > span { display: block; font-size: 12px; color: var(--texto-suave); margin-bottom: 4px; }
-.campo input, .campo select { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; }
+.campo input, .campo select { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: var(--r10, 10px); padding: 10px 12px; }
 .campo input:focus, .campo select:focus { outline: 2px solid var(--caramelo); outline-offset: 0; }
 .erro { color: var(--alerta); font-size: 13px; min-height: 18px; margin-top: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { border: none; background: var(--latte); color: var(--texto); border-radius: 999px; padding: 8px 14px; min-height: 40px; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
-.chip.ativo { background: var(--chip-ativo); color: var(--sobre-barra); }
+.chip { border: none; background: var(--latte); color: var(--texto); border-radius: var(--rp, 999px); padding: 8px 14px; min-height: 40px; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; }
+.chip.ativo { background: var(--chip-ativo); color: var(--sobre-chip); }
 .chip .ti { font-size: 15px; vertical-align: 0; }
 .campo select[data-melhorado], .campo input[data-melhorado] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .campo:has([data-melhorado]) { position: relative; }
 .sel-caixa { position: relative; margin-top: 4px; }
-.sel-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: 10px; padding: 8px 12px; min-height: 44px; font-size: 15px; text-align: left; }
-.sel-lista { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 264px; overflow-y: auto; background: var(--espuma); border: 1px solid var(--linha); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
-.sel-op { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: none; background: none; color: var(--texto); border-radius: 8px; padding: 6px 8px; text-align: left; font-size: 14px; }
-.sel-op:hover, .sel-op.ativo { background: var(--latte); }
+.sel-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: var(--r10, 10px); padding: 8px 12px; min-height: 44px; font-size: 15px; text-align: left; }
+.sel-lista { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 264px; overflow-y: auto; background: var(--espuma); border: 1px solid var(--linha); border-radius: var(--r12, 12px); padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+.sel-op { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: none; background: none; color: var(--texto); border-radius: var(--r8, 8px); padding: 6px 8px; text-align: left; font-size: 14px; }
+.sel-op.ativo { background: var(--latte); }
 .sel-op.ativo .pilula { font-weight: 600; }
-.pilula { display: inline-flex; align-items: center; gap: 6px; background: var(--cor, var(--latte)); color: var(--sobre-cor, var(--texto)); border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+.pilula { display: inline-flex; align-items: center; gap: 6px; background: var(--cor, var(--latte)); color: var(--sobre-cor, var(--texto)); border-radius: var(--rp, 999px); padding: 5px 12px; font-size: 14px; }
 .pilula .ti { font-size: 15px; }
 .sel-simples { display: inline-flex; align-items: center; gap: 6px; padding: 5px 4px; }
-.data-btn { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: 10px; padding: 11px 12px; font-size: 15px; margin-top: 4px; }
+.data-btn { width: 100%; text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--linha); background: var(--espuma); color: var(--texto); border-radius: var(--r10, 10px); padding: 11px 12px; font-size: 15px; margin-top: 4px; }
 .data-btn .vazio { color: var(--texto-suave); }
-.cal { border: 1px solid var(--linha); background: var(--espuma); border-radius: 12px; padding: 10px; margin-top: 6px; }
+.cal { border: 1px solid var(--linha); background: var(--espuma); border-radius: var(--r12, 12px); padding: 10px; margin-top: 6px; }
 .cal-topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-weight: 500; }
 .cal-topo span::first-letter { text-transform: uppercase; }
-.cal-topo button, .cal-rodape button { border: none; background: none; color: var(--texto); padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+.cal-topo button, .cal-rodape button { border: none; background: none; color: var(--texto); padding: 6px 10px; border-radius: var(--r8, 8px); font-size: 14px; }
 .cal-rodape { display: flex; justify-content: space-between; margin-top: 6px; }
 .cal-rodape button { color: var(--mocha); font-weight: 500; }
 .cal-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; }
 .cal-grade.meses { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .cal-grade .sem { font-size: 11px; color: var(--texto-suave); padding: 4px 0; }
-.cal-grade button { border: none; background: none; color: var(--texto); border-radius: 999px; padding: 8px 0; font-size: 14px; }
-.cal-grade.meses button { border-radius: 10px; padding: 12px 0; text-transform: capitalize; }
+.cal-grade button { border: none; background: none; color: var(--texto); border-radius: var(--rp, 999px); padding: 8px 0; font-size: 14px; }
+.cal-grade.meses button { border-radius: var(--r10, 10px); padding: 12px 0; text-transform: capitalize; }
 .cal-grade button.fora { color: var(--texto-suave); opacity: .55; }
 .cal-grade button.hoje { box-shadow: inset 0 0 0 1px var(--caramelo); }
-.cal-grade button.ativo { background: var(--chip-ativo); color: var(--sobre-barra); font-weight: 500; }
+.cal-grade button.ativo { background: var(--chip-ativo); color: var(--sobre-chip); font-weight: 500; }
 .cartao { background: var(--espuma); border-radius: var(--raio); padding: 14px; }
 .vazio { text-align: center; color: var(--texto-suave); padding: 28px 12px; }
 .suave { color: var(--texto-suave); font-size: 13px; }
@@ -138,13 +150,12 @@ button { cursor: pointer; }
 /* Cabeçalho e menu */
 #cabecalho { position: sticky; top: 0; z-index: 20; background: var(--barra); color: var(--sobre-barra); display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
 #cabecalho .btn-icone { color: var(--sobre-barra); }
-#cabecalho .btn-icone:hover { background: var(--mocha); }
 #olho { margin-left: auto; }
 .linha-check { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; }
 .linha-check input { width: auto; margin-top: 3px; }
-.campo textarea { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; min-height: 64px; }
-.previa-notif { margin-top: 12px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; }
-.previa-notif img { width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.campo textarea { width: 100%; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: var(--r10, 10px); padding: 10px 12px; font: inherit; resize: vertical; min-height: 64px; }
+.previa-notif { margin-top: 12px; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: var(--r14, 14px); padding: 10px 12px; display: flex; gap: 10px; }
+.previa-notif img { width: 32px; height: 32px; border-radius: var(--r8, 8px); flex: none; }
 .previa-notif strong { display: block; }
 .previa-notif p { margin: 2px 0 0; white-space: pre-line; font-size: 14px; }
 .frase-linha { display: flex; gap: 6px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--latte); }
@@ -154,22 +165,22 @@ button { cursor: pointer; }
 #lembrete-status { min-height: 1.2em; }
 .num, .lim { white-space: nowrap; }
 /* Ocultar valores: desfoca números e gráficos, mantém o layout. */
-body.ocultar-valores .num, body.ocultar-valores #resumo-filtro, body.ocultar-valores #app canvas {
-  filter: blur(7px); user-select: none; transition: filter .15s; }
-body.ocultar-valores #app canvas { pointer-events: none; }
+body.ocultar-valores .num, body.ocultar-valores #resumo-filtro, body.ocultar-valores .grafico canvas {
+  filter: blur(7px); user-select: none; }
+body.ocultar-valores .grafico canvas { pointer-events: none; }
 #cabecalho-titulo { font-family: var(--fonte-titulo); font-size: 18px; flex: 1; }
 /* Barra de baixo e o painel "Mais" */
 #barra-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--espuma); border-top: 1px solid var(--linha); display: grid;
   grid-template-columns: repeat(5, minmax(0, 104px)); justify-content: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
-#barra-nav button { border: none; background: none; color: var(--texto-suave); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 50px; font-size: 12px; border-radius: 12px; padding: 0; }
-#barra-nav button .ti { font-size: 23px; vertical-align: 0; padding: 1px 14px; border-radius: 999px; }
+#barra-nav button { border: none; background: none; color: var(--texto-suave); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 50px; font-size: 12px; border-radius: var(--r12, 12px); padding: 0; }
+#barra-nav button .ti { font-size: 23px; vertical-align: 0; padding: 1px 14px; border-radius: var(--rp, 999px); }
 #barra-nav button.ativo { color: var(--texto); font-weight: 600; }
 #barra-nav button.ativo .ti { background: var(--latte); }
-#barra-nav #novo-lancamento { justify-self: center; align-self: center; width: 56px; height: 56px; min-height: 0; margin-top: -22px; border-radius: 50%; background: var(--principal); color: var(--sobre-principal); box-shadow: 0 6px 16px rgba(59,36,22,.35); }
+#barra-nav #novo-lancamento { position: relative; z-index: 1; justify-self: center; align-self: center; width: 56px; height: 56px; min-height: 0; margin-top: -22px; border-radius: 50%; background: var(--principal); color: var(--sobre-principal); box-shadow: 0 6px 16px rgba(var(--sombra-rgb), .35); }
 #barra-nav #novo-lancamento .ti { font-size: 28px; padding: 0; }
-#menu { position: fixed; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 25; min-width: 250px; background: var(--espuma); border: 1px solid var(--linha); border-radius: 16px; padding: 6px; display: grid; gap: 2px; box-shadow: 0 10px 30px rgba(59,36,22,.3); }
-#menu button { background: none; border: none; color: var(--texto); text-align: left; padding: 12px; min-height: 48px; border-radius: 10px; display: flex; gap: 12px; align-items: center; }
-#menu button:hover, #menu button.ativo { background: var(--latte); }
+#menu { position: fixed; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 25; min-width: 250px; background: var(--espuma); border: 1px solid var(--linha); border-radius: var(--r16, 16px); padding: 6px; display: grid; gap: 2px; box-shadow: 0 10px 30px rgba(var(--sombra-rgb), .3); }
+#menu button { background: none; border: none; color: var(--texto); text-align: left; padding: 12px; min-height: 48px; border-radius: var(--r10, 10px); display: flex; gap: 12px; align-items: center; }
+#menu button.ativo { background: var(--latte); }
 main { max-width: 980px; margin: 0 auto; padding: 14px 16px 110px; }
 .tela { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-height: 40px; }
 .colunas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -184,8 +195,8 @@ main { max-width: 980px; margin: 0 auto; padding: 14px 16px 110px; }
 .resumo .cartao { padding: 10px 12px; }
 .resumo .rotulo { font-size: 12px; color: var(--texto-suave); }
 .resumo .valor { font-size: 17px; font-weight: 600; }
-.barra { height: 8px; border-radius: 4px; background: var(--latte); overflow: hidden; margin-top: 4px; }
-.barra > div { height: 100%; background: var(--caramelo); border-radius: 4px; }
+.barra { height: 8px; border-radius: var(--rb, 4px); background: var(--latte); overflow: hidden; margin-top: 4px; }
+.barra > div { height: 100%; background: var(--barra-cheia, var(--caramelo)); border-radius: var(--rb, 4px); }
 .barra.atencao > div { background: var(--atencao); }
 .barra.estourou > div { background: var(--alerta); }
 .barra.receita > div, .barra.superou > div { background: var(--receita); }
@@ -214,13 +225,13 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .dia + .dia { margin-top: 16px; }
 .dia-topo { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; color: var(--texto-suave); padding: 0 4px 6px; }
 .dia-topo .ti { font-size: 16px; }
+.agora { display: none; }
 .dia-topo .positivo + .num { margin-left: 8px; }
 .item { display: flex; align-items: center; border-bottom: 1px solid var(--linha); }
 .item:last-child { border-bottom: none; }
 .item-abrir { flex: 1; min-width: 0; min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: none; background: none; text-align: left; }
-.item-abrir:hover { background: color-mix(in srgb, var(--latte) 35%, transparent); }
 .item-abrir:focus-visible { outline-offset: -2px; }
-.item .icone-tag { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.item .icone-tag { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--cor); color: var(--sobre-cor); }
 .item .icone-tag .ti { font-size: 20px; vertical-align: 0; }
 .item .meio { flex: 1; min-width: 0; display: block; }
 .item .desc { display: block; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -248,10 +259,10 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .reemb-parc > span:first-child { flex: 1; }
 .reemb details summary { padding: 4px 0 10px; }
 .filtros { display: grid; gap: 8px; }
-.filtros input, .filtros select { background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 8px 10px; width: 100%; }
+.filtros input, .filtros select { background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: var(--r10, 10px); padding: 8px 10px; width: 100%; }
 .linha-busca { display: flex; gap: 8px; }
 .linha-busca .btn { min-height: 46px; }
-#filtros-n { background: var(--chip-ativo); color: var(--sobre-barra); border-radius: 999px; min-width: 20px; padding: 0 6px; font-size: 12px; text-align: center; }
+#filtros-n { background: var(--chip-ativo); color: var(--sobre-chip); border-radius: var(--rp, 999px); min-width: 20px; padding: 0 6px; font-size: 12px; text-align: center; }
 #filtros-extra { background: var(--espuma); border-radius: var(--raio); padding: 12px; }
 .filtros .linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
 .filtros select, .campo select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
@@ -259,8 +270,9 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 #filtro-subtag { grid-column: 1 / -1; }
 
 /* Janela (painel de baixo no celular, janela central no computador) */
-#modal-fundo { position: fixed; inset: 0; z-index: 30; background: rgba(59,36,22,.45); display: flex; align-items: flex-end; justify-content: center; }
-#modal { background: var(--creme); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 18px 16px 0; }
+#modal-fundo { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+#modal-fundo::before { content: ''; position: absolute; inset: 0; background: rgba(var(--sombra-rgb), .45); } /* separado, para a janela subir sólida enquanto o fundo escurece */
+#modal { position: relative; background: var(--creme); width: 100%; max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: var(--rfolha, 18px 18px 0 0); padding: 18px 16px 0; }
 #modal .topo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .valor-grande { font-size: 30px; font-weight: 600; text-align: center; background: none; border: none; width: 100%; padding: 8px 0; border-bottom: 2px solid var(--latte); }
 .valor-grande:focus { outline: none; border-color: var(--caramelo); }
@@ -272,7 +284,7 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .rodape-modal .btn-principal { flex: 1; justify-content: center; padding: 12px; }
 
 /* Aviso rápido */
-#aviso { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 40; background: var(--principal); color: var(--sobre-principal); padding: 12px 16px; border-radius: 12px; font-size: 15px; width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+#aviso { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 40; background: var(--principal); color: var(--sobre-principal); padding: 12px 16px; border-radius: var(--r12, 12px); font-size: 15px; width: max-content; max-width: calc(100vw - 24px); display: flex; align-items: center; gap: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
 #aviso button { border: none; background: none; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; padding: 4px; white-space: nowrap; }
 #aviso.erro-aviso { background: var(--alerta); }
 
@@ -293,7 +305,7 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .bloco-nova-sub { margin-top: 8px; }
 .parc-linha { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .parc-linha > span { flex: 0 0 90px; font-size: 13px; color: var(--texto-suave); }
-.parc-linha input { flex: 1; min-width: 0; text-align: right; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: 10px; padding: 8px 10px; }
+.parc-linha input { flex: 1; min-width: 0; text-align: right; background: var(--espuma); border: 1px solid var(--borda-campo); border-radius: var(--r10, 10px); padding: 8px 10px; }
 .btn-mini { padding: 6px 12px; min-height: 40px; font-size: 14px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .orc-linha { padding: 10px 0; border-bottom: 1px solid var(--linha); }
@@ -301,10 +313,11 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .orc-topo { display: flex; align-items: center; gap: 8px; }
 .orc-nome { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orc-campo { flex: 0 0 120px; }
-.orc-limite { width: 100%; text-align: right; background: var(--creme); border: 1px solid var(--borda-campo); border-radius: 8px; padding: 6px 8px; }
-.orc-limite:focus { outline: 2px solid var(--caramelo); }
-.barra-empilhada { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--latte); margin-top: 8px; }
-.barra-empilhada > div { height: 100%; }
+.orc-limite { width: 100%; text-align: right; background: var(--creme); border: 1px solid var(--borda-campo); border-radius: var(--r8, 8px); padding: 6px 8px; }
+.orc-limite:focus { outline: 2px solid var(--caramelo); outline-offset: -1px; }
+.barra-empilhada { display: flex; height: 16px; border-radius: var(--r8, 8px); overflow: hidden; background: var(--latte); margin-top: 8px; }
+.barra-empilhada > div { height: 100%; background: var(--cor); }
+.barra-empilhada > .sobra { background: var(--sobra); }
 #orc-encaixe.encaixa { border: 1px solid var(--sobra); }
 #orc-encaixe.nao-encaixa { border: 1px solid var(--alerta); }
 #orc-encaixe.nao-encaixa p:first-of-type { color: var(--alerta); font-weight: 600; }
@@ -314,33 +327,45 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .barra.sem { height: 4px; opacity: .55; }
 .barra.sem > div { background: var(--suave, #8a7a6a); }
 .tag-linha.arquivada { opacity: .55; }
-.bolinha { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--sobre-cor); flex: none; }
+.bolinha { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--cor); color: var(--sobre-cor); flex: none; }
 .bolinha .ti { font-size: 15px; vertical-align: 0; }
 .paleta { display: flex; flex-wrap: wrap; gap: 6px; }
 .paleta button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
 .paleta button.ativo { border-color: var(--texto); }
 .icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
-.icones button { border: 1px solid transparent; background: var(--espuma); border-radius: 8px; padding: 6px 0; }
+.icones button { border: 1px solid transparent; background: var(--espuma); border-radius: var(--r8, 8px); padding: 6px 0; }
 .icones button.ativo { border-color: var(--mocha); background: var(--latte); }
-.mes-ano { cursor: pointer; border: 1px solid transparent; }
-.mes-ano:hover { border-color: var(--caramelo); }
+.mes-ano { cursor: pointer; border: 1px solid transparent; text-align: left; }
 .grafico { position: relative; height: 260px; }
 .filtros-graf { margin-top: 8px; }
-.ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.ponto { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--cor); }
 .filtros-graf select.chip { border: 1px solid var(--latte); padding: 5px 8px; }
 .destaque { font-size: 26px; font-weight: 600; font-family: var(--fonte-titulo); }
 
+@media (max-width: 380px) { #modal .chips .chip { padding-inline: 10px; } } /* os quatro tipos numa linha só */
 @media (min-width: 760px) {
   .resumo { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
   .resumo .cartao.livre { grid-column: auto; }
   #modal-fundo { align-items: center; }
-  #modal { border-radius: 18px; }
+  #modal { border-radius: var(--r16, 18px); }
   .colunas { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; }
   .filtros .linha { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #filtro-subtag { grid-column: auto; }
 }
+/* Só com mouse: no celular, o realce ficaria preso no último botão tocado. */
+@media (hover: hover) {
+  .btn:hover, .mes-ano:hover { border-color: var(--caramelo); }
+  .btn-principal:hover { background: var(--principal-hover); }
+  .btn-icone:hover, .sel-op:hover, #menu button:hover { background: var(--latte); }
+  #cabecalho .btn-icone:hover { background: var(--mocha); }
+  .item-abrir:hover { background: color-mix(in srgb, var(--latte) 35%, transparent); }
+}
 /* === FIM 1 === */
 </style>
+<link rel="stylesheet" href="css/temas-cores.css?v=4">
+<link rel="stylesheet" href="css/temas-estampas.css?v=4">
+<link rel="stylesheet" href="css/temas.css?v=4">
+<link rel="stylesheet" href="css/movimento.css?v=4">
 </head>
 <body>
 <!-- === 2 ESTRUTURA === -->
@@ -348,6 +373,7 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
   <div class="cartao vazio" role="alert"><p id="sem-conexao-texto"></p><button class="btn btn-principal" id="sem-conexao-tentar">Tentar de novo</button></div>
 </section>
 <section id="tela-login" class="tela-cheia" hidden>
+  <div class="heroi-arte" id="login-arte" aria-hidden="true"></div>
   <form class="cartao" id="login-form" novalidate>
     <div class="marca"><i class="ti ti-wallet"></i><h1>Controle de Finanças Pessoais</h1><p class="suave">Entre com a sua conta</p></div>
     <label class="campo"><span>E-mail</span><input id="login-email" type="email" autocomplete="username" placeholder="voce@email.com"></label>
@@ -359,10 +385,12 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 
 <div id="app" hidden>
   <header id="cabecalho">
+    <span id="cabecalho-enfeite" aria-hidden="true"></span>
     <span id="cabecalho-titulo">Controle de Finanças Pessoais</span>
     <button class="btn-icone" id="olho" aria-label="Ocultar valores" aria-pressed="false" title="Ocultar valores"><i class="ti ti-eye"></i></button>
     <span id="cabecalho-usuario" class="suave" style="color: var(--sobre-barra-suave)"></span>
   </header>
+  <div id="heroi" hidden><p id="heroi-titulo">Mês</p><div class="heroi-arte" id="heroi-arte" aria-hidden="true"></div><div class="heroi-placa" id="heroi-placa"><div id="heroi-saldo"></div></div></div>
   <main>
     <section class="tela" id="tela-mes" hidden></section>
     <section class="tela" id="tela-orcamento" hidden></section>
@@ -391,6 +419,9 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 <div id="modal-fundo" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="aviso" hidden role="status"></div>
 <!-- === FIM 2 === -->
+<script src="js/temas.js?v=4"></script>
+<script src="js/cenas.js?v=4"></script>
+<script src="js/movimento.js?v=4"></script>
 <script>
 /* === 3 ARMAZENAMENTO === */
 // Única parte do app que conversa com o banco. Para trocar de banco, troque só esta seção.
@@ -815,7 +846,7 @@ let avisoTimer = null;
 // acao (opcional): { rotulo, fn } vira um botão dentro do aviso, como "Desfazer".
 function avisar(texto, tipo, acao) {
   const el = $('#aviso');
-  el.innerHTML = `<span>${esc(texto)}</span>`;
+  el.innerHTML = `${tipo === 'erro' ? '' : '<svg class="feito" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'}<span>${esc(texto)}</span>${acao ? '<i class="tempo" aria-hidden="true"></i>' : ''}`;
   if (acao) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = acao.rotulo;
     b.addEventListener('click', () => { el.hidden = true; acao.fn(); });
@@ -861,6 +892,7 @@ function corTextoSobre(hex) {
   const l = 0.2126 * canal(n >> 16) + 0.7152 * canal((n >> 8) & 255) + 0.0722 * canal(n & 255);
   return 1.05 / (l + 0.05) >= (l + 0.05) / 0.0627 ? '#fff' : '#2b1a10';
 }
+function corDaTag(hex) { return `--cor:${esc(hex)}; --sobre-cor:${corTextoSobre(hex)}`; }
 function melhorarSelectTag(sel) {
   sel.dataset.melhorado = '1';
   const caixa = document.createElement('div'); caixa.className = 'sel-caixa';
@@ -871,7 +903,7 @@ function melhorarSelectTag(sel) {
   const pilula = (o) => {
     const t = tagPorId(o.value);
     if (!t) return o.value === NOVA ? `<span class="sel-simples"><i class="ti ti-plus" aria-hidden="true"></i>${esc(o.textContent.replace(/^\+\s*/, ''))}</span>` : `<span class="sel-simples">${esc(o.textContent)}</span>`;
-    const cor = t.color ? `style="--cor:${esc(t.color)}; --sobre-cor:${corTextoSobre(t.color)}"` : '';
+    const cor = t.color ? `style="${corDaTag(t.color)}"` : '';
     return `<span class="pilula" ${cor}>${t.icon ? `<i class="ti ti-${esc(t.icon)}" aria-hidden="true"></i>` : ''}${esc(o.textContent)}</span>`;
   };
   const desenhar = () => {
@@ -902,7 +934,7 @@ function melhorarData(inp) {
   const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
   const rotulo = inp.closest('label');
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'data-btn';
-  const painel = document.createElement('div'); painel.hidden = true;
+  const painel = document.createElement('div'); painel.className = 'cal-painel'; painel.hidden = true;
   inp.insertAdjacentElement('afterend', btn); btn.insertAdjacentElement('afterend', painel);
   if (rotulo) rotulo.addEventListener('click', (ev) => { if (ev.target === rotulo || ev.target.tagName === 'SPAN') ev.preventDefault(); });
   const atual = () => desc.get.call(inp);
@@ -936,6 +968,7 @@ function melhorarData(inp) {
       const n = Number(b.dataset.n);
       if (mensal) ano += n; else { mes += n; if (mes < 1) { mes = 12; ano--; } if (mes > 12) { mes = 1; ano++; } }
       desenhar();
+      Mov.folhear($('.cal-grade', painel), n);
     }));
     $$('[data-v]', painel).forEach((b) => b.addEventListener('click', () => gravar(b.dataset.v)));
     $('[data-hoje]', painel).addEventListener('click', () => gravar(mensal ? todayISO().slice(0, 7) : todayISO()));
@@ -952,10 +985,16 @@ function melhorarCampos(raiz) {
   $$('select[data-chips]:not([data-melhorado])', raiz).forEach(melhorarSelectTag);
   $$('input[type="date"]:not([data-melhorado]), input[type="month"]:not([data-melhorado])', raiz).forEach(melhorarData);
 }
-{ const m = document.getElementById('modal'); if (m) new MutationObserver(() => melhorarCampos(m)).observe(m, { childList: true, subtree: true }); }
+{ const m = document.getElementById('modal');
+  if (m) new MutationObserver((mudancas) => {
+    melhorarCampos(m);
+    // Faltou algo para salvar: o aviso treme e vem para a vista.
+    const erro = mudancas.map((x) => x.target).find((x) => x.classList.contains('erro') && x.textContent && !$('#modal-fundo').hidden);
+    if (erro) { erro.scrollIntoView({ block: 'nearest' }); Mov.negar(erro); }
+  }).observe(m, { childList: true, subtree: true }); }
 
 // Tocar fora, Esc e o Voltar do celular fecham a janela; se algo foi preenchido, perguntam antes.
-let retratoInicial = '', focoAntes = null;
+let retratoInicial = '', focoAntes = null, limparJanela = 0;
 function retratoModal() {
   return $$('#modal input[id], #modal select[id], #modal textarea[id]').map((x) => (x.type === 'checkbox' ? x.checked : x.value)).join('|') +
     $$('#modal .chip.ativo').map((x) => x.textContent).join('|');
@@ -965,19 +1004,27 @@ function abrirModal(html, aoMontar) {
     focoAntes = document.activeElement;
     if (!(history.state && history.state.janela)) history.pushState({ janela: true }, '');
   }
-  delete $('#modal').ids;
-  $('#modal').innerHTML = html;
+  const m = $('#modal');
+  clearTimeout(limparJanela);
+  delete m.ids;
+  m.inert = false; m.classList.remove('pronto');
+  m.innerHTML = html; m.scrollTop = 0;
   $('#modal-fundo').hidden = false;
   document.body.style.overflow = 'hidden';
-  ligarMascaras($('#modal'));
-  if (aoMontar) aoMontar($('#modal'));
+  ligarMascaras(m);
+  if (aoMontar) aoMontar(m);
   const foco = $('#modal [autofocus]') || $('#modal input');
-  if (foco) foco.focus();
+  if (foco) foco.focus({ preventScroll: true }); // a janela ainda está subindo: a página não pode correr atrás do campo
   retratoInicial = retratoModal();
+  // Daqui em diante, campo que aparece ou some abre espaço em vez de pular (css/movimento.css).
+  limparJanela = setTimeout(() => m.classList.add('pronto'), 60);
 }
 function fecharModal() {
+  const m = $('#modal');
   if ($('#modal-fundo').hidden) return;
-  $('#modal-fundo').hidden = true; $('#modal').innerHTML = '';
+  $('#modal-fundo').hidden = true; m.inert = true; // some da vista descendo; já não recebe toque nem foco
+  clearTimeout(limparJanela);
+  if (Mov.ligado()) limparJanela = setTimeout(() => { m.innerHTML = ''; }, 260); else m.innerHTML = '';
   document.body.style.overflow = '';
   if (history.state && history.state.janela) history.back();
   if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true });
@@ -1004,6 +1051,7 @@ const state = {
   tela: 'mes',
   year: 2026, month: 1, // mês aberto (1–12)
   tags: [], people: [],
+  destaque: new Set(), // lançamentos que acabaram de ser salvos: acendem na lista
 };
 function hojeMes() { const t = todayISO(); state.year = Number(t.slice(0, 4)); state.month = Number(t.slice(5, 7)); }
 function mesISO(y = state.year, m = state.month) { return `${y}-${String(m).padStart(2, '0')}-01`; }
@@ -1031,10 +1079,15 @@ function tagVisual(id) {
 const TELAS = {};
 const TITULOS = { mes: 'Mês', orcamento: 'Orçamento', dashboards: 'Gráficos', ano: 'Ano', reembolsos: 'Reembolsos a receber', tags: 'Tags', config: 'Configurações' };
 
+// Lugar de cada tela na barra de baixo: a tela nova vem do lado dela. As que não estão lá ficam em "Mais", na ponta direita.
+const lugarNaBarra = (tela) => { const i = ['mes', 'orcamento', 'dashboards'].indexOf(tela); return i < 0 ? 3 : i; };
+const periodoDe = (tela) => (tela === 'mes' || tela === 'orcamento' ? mesISO() : tela === 'ano' ? String(state.year) : '');
+
 const router = {
   async go(tela) {
-    if (state.tela !== tela) window.scrollTo(0, 0);
-    state.tela = tela;
+    const el = $('#tela-' + tela), outra = state.tela !== tela, lado = Math.sign(lugarNaBarra(tela) - lugarNaBarra(state.tela));
+    if (outra) window.scrollTo(0, 0);
+    state.telaAnterior = state.tela; state.tela = tela;
     $('#menu').hidden = true;
     $('#menu-botao').setAttribute('aria-expanded', 'false');
     $$('#menu [data-tela], #barra-nav [data-tela]').forEach((b) => {
@@ -1044,7 +1097,13 @@ const router = {
     $('#menu-botao').classList.toggle('ativo', !!$(`#menu [data-tela="${tela}"]`));
     $$('main > .tela').forEach((s) => { s.hidden = s.id !== 'tela-' + tela; });
     $('#cabecalho-titulo').textContent = TITULOS[tela] || 'Controle de Finanças Pessoais';
-    const el = $('#tela-' + tela);
+    mostrarCena(tela);
+    Mov.marcarNav($('#barra-nav'));
+    // Se a tela já tinha conteúdo, ele aparece na hora e os dados novos entram por cima, cada coisa partindo de onde estava.
+    const tinha = el.childElementCount > 0, periodo = periodoDe(tela), antes = el.dataset.periodo, chegada = performance.now();
+    if (tinha && outra) Mov.entrar(el, { sentido: lado });
+    const foto = tinha && antes === periodo ? Mov.fotografar(el, $('#heroi')) : null;
+    el.classList.toggle('esperando', tinha && antes !== periodo);
     const vez = (this.vez = (this.vez || 0) + 1);
     document.body.dataset.carregando = '1';
     const lento = setTimeout(() => { if (vez === this.vez && !el.innerHTML.trim()) el.innerHTML = '<div class="cartao vazio" role="status">Carregando…</div>'; }, 200);
@@ -1055,11 +1114,50 @@ const router = {
       }
     }
     clearTimeout(lento);
-    if (vez === this.vez) delete document.body.dataset.carregando;
+    if (vez !== this.vez) return;
+    delete document.body.dataset.carregando;
+    el.classList.remove('esperando');
+    el.dataset.periodo = periodo;
+    if (!tinha) {
+      Mov.entrar(el, { sentido: lado, cascata: !this.abriu });
+      if (!this.abriu) Mov.animar($('#heroi-placa'), [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 60, fill: 'backwards' });
+    } else if (antes !== periodo) Mov.entrar(el, { sentido: periodo > antes ? 1 : -1, menos: '.nav-mes' });
+    else {
+      if (outra) Mov.entrar(el, { sentido: lado, desde: chegada }); // os dados chegaram no meio da entrada: ela continua de onde estava
+      Mov.transformar(foto, state.destaque, el, $('#heroi'));
+    }
+    this.abriu = true;
+    state.destaque = new Set();
   },
 };
 
 document.addEventListener('click', (ev) => { if (ev.target.closest('#resumo-a-receber')) router.go('reembolsos'); });
+
+// ---------- cena do topo do Mês (só nos temas; no Café o saldo fica no cartão) ----------
+// O olho fica ao lado do saldo que ele esconde; quando a cena sai da vista, vai para a barra do alto.
+function lugarDoOlho() {
+  const olho = $('#olho'), lugar = $('#app').matches('.com-cena:not(.rolou)') ? $('#heroi-placa') : $('#cabecalho');
+  if (olho.parentElement !== lugar) lugar.insertBefore(olho, $('#cabecalho-usuario', lugar));
+}
+function mostrarCena(tela) {
+  const sim = temTema() && tela === 'mes', app = $('#app');
+  if (sim && !app.classList.contains('com-cena')) app.classList.remove('rolou'); // chegou agora: começa do alto, com a cena inteira
+  $('#heroi').hidden = !sim;
+  app.classList.toggle('com-cena', sim);
+  lugarDoOlho();
+  if (sim) desenharCena();
+  pintarBarra();
+}
+function desenharCena() {
+  const v = lerVisual(), hoje = todayISO(), ini = mesISO(), fim = monthEnd(ini);
+  const passou = hoje > fim ? 1 : hoje < ini ? 0 : Number(hoje.slice(8)) / Number(fim.slice(8)); // folhas e flores se enchem com o mês
+  const cheias = EM_PIXEL.includes(v.tema) || v.tema === 'azulejo' ? '' : Math.round(9 * passou);
+  const arte = $('#heroi-arte'), chave = [v.tema, v.cor, v.desenho, raiz.dataset.tema, raiz.dataset.mov, cheias].join();
+  if (arte.dataset.chave === chave) return; // já está lá: não recomeça o movimento
+  arte.dataset.chave = chave;
+  arte.innerHTML = desenhoDoTopo(v.tema, v.desenho, passou);
+  Cena.ligar(arte);
+}
 
 const PAGAMENTOS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro' };
 const TIPOS = { gasto: 'Gasto', receita: 'Receita', investimento: 'Investimento', doacao: 'Doação' };
@@ -1070,6 +1168,18 @@ function novoId() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
   });
+}
+// Troca de mês pelas setas: o nome muda no toque, e o conteúdo chega do lado para onde se foi.
+function irParaMes(delta, tela) {
+  mudarMes(delta);
+  Mov.trocarTexto($(`#tela-${tela} .nav-mes h1`), tela === 'ano' ? String(state.year) : `${MESES[state.month - 1]} ${state.year}`, Math.sign(delta));
+  router.go(tela);
+  if (tela === 'mes') Cena.virarMes(delta);
+}
+// Salvou: o lançamento acende na lista, e a cena do topo responde assim que a janela sai da frente.
+function celebrar(ids) {
+  state.destaque = new Set(ids);
+  setTimeout(() => Cena.reagir(), 190);
 }
 function mudarMes(delta) {
   const d = addMonths(mesISO(), delta);
@@ -1236,6 +1346,9 @@ TELAS.mes = async function (el) {
   const orcSem = semPlano.length ? `<div class="sem-plano"><div class="suave sp-titulo">Sem planejamento</div>${semPlano.map(([tag, v]) => `<div class="orcamento sem" data-tag="${tag}">
       <div class="linha-topo"><span>${esc(tagNome(tag))}</span><span>${num(v)}</span></div><div class="barra sem"><div style="width:100%"></div></div></div>`).join('')}</div>` : '';
   const maesUsadas = [...new Set(txs.map((t) => t.tag_id).filter(Boolean).map((id) => rootTagId(id, state.tags)))];
+  const saldo = `<div class="rotulo">${ehMesAtual ? `Saldo atual · até ${formatDateBR(hoje).slice(0, 5)}` : passado ? 'Fechou o mês com' : 'Previsão para o fim do mês'}</div>
+      <div class="valor ${(ehMesAtual ? saldoHoje : r.livre) < 0 ? 'negativo' : ''}" id="resumo-hoje">${num(ehMesAtual ? saldoHoje : r.livre)}</div>`;
+  $('#heroi-saldo').innerHTML = temTema() ? saldo : '';
   el.innerHTML = `
     <div class="nav-mes">
       <button class="btn-icone" id="mes-anterior" aria-label="Mês anterior"><i class="ti ti-chevron-left"></i></button>
@@ -1243,8 +1356,7 @@ TELAS.mes = async function (el) {
       <button class="btn-icone" id="mes-seguinte" aria-label="Próximo mês"><i class="ti ti-chevron-right"></i></button>
     </div>
     <div class="cartao saldo-topo" id="cartao-hoje">
-      <div class="rotulo">${ehMesAtual ? `Saldo atual · até ${formatDateBR(hoje).slice(0, 5)}` : passado ? 'Fechou o mês com' : 'Previsão para o fim do mês'}</div>
-      <div class="valor ${(ehMesAtual ? saldoHoje : r.livre) < 0 ? 'negativo' : ''}" id="resumo-hoje">${num(ehMesAtual ? saldoHoje : r.livre)}</div>
+      ${temTema() ? '' : saldo}
       ${ehMesAtual ? `<div class="suave">Previsão para o fim do mês: <strong id="resumo-livre">${num(r.livre)}</strong></div>` : ''}
       <div class="trio">
         <div><div class="rotulo">Entrou</div><div class="valor positivo" id="resumo-entrou">${num(r.receitas)}</div></div>
@@ -1291,8 +1403,8 @@ TELAS.mes = async function (el) {
       </div>
     </div>`;
   $('#ir-orcamento', el).addEventListener('click', () => router.go('orcamento'));
-  $('#mes-anterior', el).addEventListener('click', () => { mudarMes(-1); router.go('mes'); });
-  $('#mes-seguinte', el).addEventListener('click', () => { mudarMes(1); router.go('mes'); });
+  $('#mes-anterior', el).addEventListener('click', () => irParaMes(-1, 'mes'));
+  $('#mes-seguinte', el).addEventListener('click', () => irParaMes(1, 'mes'));
   ligarMascaras(el);
   melhorarCampos(el);
   for (const id of ['#busca-mes', '#filtro-subtag', '#filtro-pag', '#ordem-mes', '#filtro-de', '#filtro-ate', '#filtro-min', '#filtro-max']) {
@@ -1385,7 +1497,8 @@ function nomeDoDia(iso) {
 function grupoHTML(g) {
   const soma = (f) => g.itens.filter(f).reduce((s, t) => s + t.amount_cents, 0);
   const saiu = soma((t) => t.kind !== 'receita'), entrou = soma((t) => t.kind === 'receita');
-  return `<section class="dia"><h3 class="dia-topo"><span>${g.fatura ? `<i class="ti ti-credit-card" aria-hidden="true"></i> Fatura do cartão · ${formatDateBR(g.dia).slice(0, 5)}` : nomeDoDia(g.dia)}</span>
+  const hoje = !g.fatura && g.dia === todayISO();
+  return `<section class="dia${hoje ? ' hoje' : ''}" data-grupo="${g.dia}${g.fatura ? 'f' : ''}"><h3 class="dia-topo"><span>${g.fatura ? `<i class="ti ti-credit-card" aria-hidden="true"></i> Fatura do cartão · ${formatDateBR(g.dia).slice(0, 5)}` : nomeDoDia(g.dia)}</span>${hoje ? '<i class="agora" aria-hidden="true"></i>' : ''}
     <span>${entrou ? `<span class="positivo">+${num(entrou)}</span>` : ''}${saiu < 0 ? `<span class="positivo">+${num(-saiu)}</span>` : saiu ? num(saiu) : ''}</span></h3>
     <div class="lista">${g.itens.map((t) => itemHTML(t)).join('')}</div></section>`;
 }
@@ -1412,7 +1525,7 @@ function itemHTML(t, comData) {
   if (falta > 0) notas.push(`<strong>falta voltar ${num(falta)}</strong>${combinadoCents(t, devs) > 0 ? ' (a abater em dívida futura)' : ''}`);
   return `<div class="item" data-id="${t.id}">
     <button type="button" class="item-abrir editar">
-      <span class="icone-tag" style="background:${esc(cor)}; color:${corTextoSobre(cor)}"><i class="ti ti-${esc(icone)}" aria-hidden="true"></i></span>
+      <span class="icone-tag" style="${corDaTag(cor)}"><i class="ti ti-${esc(icone)}" aria-hidden="true"></i></span>
       <span class="meio"><span class="desc">${esc(t.description || TIPOS[t.kind])}</span><span class="det">${det.join(' · ')}</span>
         ${notas.length ? `<span class="det notas">${notas.join(' · ')}</span>` : ''}</span>
       <span class="valor ${t.kind === 'receita' || t.amount_cents < 0 ? 'positivo' : ''}">${t.amount_cents < 0 ? '+' : ''}${num(Math.abs(t.amount_cents))}</span><span class="sr-only">Editar</span></button>
@@ -1757,7 +1870,7 @@ async function salvarLancamento(tx, f) {
     return true;
   });
   btn.disabled = false;
-  if (ok) { fecharModal(); avisarSalvo(tx, competencia); await router.go(state.tela); }
+  if (ok) { celebrar(tx ? [tx.id] : $('#modal').ids || []); fecharModal(); avisarSalvo(tx, competencia); await router.go(state.tela); }
 }
 
 // Se o lançamento caiu em outro mês (fatura), diz em qual e oferece ir até lá.
@@ -1844,7 +1957,7 @@ function abrirDevolucao(tx, devolucoes = mesDados.devolucoes || [], voltarPara =
         return true;
       });
       btn.disabled = false;
-      if (ok) { fecharModal(); avisar(editando ? 'Devolução salva' : 'Devolução registrada'); await router.go(voltarPara); }
+      if (ok) { celebrar(editando ? [editando.id] : $('#modal').ids || []); fecharModal(); avisar(editando ? 'Devolução salva' : 'Devolução registrada'); await router.go(voltarPara); }
     });
   });
 }
@@ -1880,7 +1993,7 @@ async function excluirComDesfazer(compras) {
       await store.insert('transactions', compras.map(limpa));
       if (ligadas.length) await store.insert('transactions', ligadas.map(limpa));
       return true;
-    })) avisar('Lançamento de volta');
+    })) { avisar('Lançamento de volta'); celebrar(compras.map((t) => t.id)); }
     router.go(state.tela);
   } });
   await router.go(state.tela);
@@ -1938,17 +2051,17 @@ TELAS.tags = async function (el) {
         <button class="btn-icone tag-arquivar" aria-label="${t.archived ? 'Desarquivar' : 'Arquivar'} ${esc(t.name)}">
           <i class="ti ti-${t.archived ? 'archive-off' : 'archive'}"></i></button>
         <button class="btn-icone tag-excluir" aria-label="Excluir ${esc(t.name)}"><i class="ti ti-trash"></i></button>`;
-  const html = maes.map((t) => {
+  const html = maes.map((t, i) => {
     const subs = state.tags.filter((x) => x.parent_id === t.id)
       .sort((a, b) => (a.archived - b.archived) || a.name.localeCompare(b.name, 'pt-BR'));
-    return `<div class="bloco bloco-tag ${t.archived ? 'arquivada' : ''}" data-id="${t.id}">
+    return `<div class="bloco bloco-tag com-figura ${t.archived ? 'arquivada' : ''}" data-id="${t.id}" data-figura="${(i % 6) + 1}" style="--cor:${esc(t.color)}">
       <div class="bloco-topo">
-        <span class="bolinha" style="background:${esc(t.color)}; color:${corTextoSobre(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
+        <span class="bolinha" style="${corDaTag(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
         <span class="tag-nome">${esc(t.name)}</span>${acoes(t)}
       </div>
       <div class="suave">${t.archived ? 'Arquivada · ' : ''}${limite.has(t.id) ? `Meu limite: ${formatBRL(limite.get(t.id))}/mês` : 'Sem limite'}</div>
       <div class="bloco-subs">${subs.map((x) => `<div class="tag-linha sub-linha ${x.archived ? 'arquivada' : ''}" data-id="${x.id}">
-          <span class="bolinha" style="background:${esc(x.color)}"><i class="ti ti-${esc(x.icon)}"></i></span>
+          <span class="bolinha" style="--cor:${esc(x.color)}"><i class="ti ti-${esc(x.icon)}"></i></span>
           <span style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis">${esc(x.name)}${x.archived ? ' <span class="suave">(arquivada)</span>' : ''}</span>${acoes(x)}
         </div>`).join('')}</div>
       ${t.archived ? '' : `<button class="btn btn-mini bloco-nova-sub" aria-label="Nova subtag em ${esc(t.name)}"><i class="ti ti-plus"></i>Subtag</button>`}
@@ -2108,12 +2221,12 @@ TELAS.reembolsos = async function (el) {
   const pend = [...compras.values()].filter((g) => g.falta > 0).sort((a, b) => a.itens[0].purchase_date.localeCompare(b.itens[0].purchase_date));
   const total = pend.reduce((soma, g) => soma + g.falta, 0);
   const botao = (t, texto) => `<button type="button" class="btn btn-mini devolver" data-id="${t.id}" aria-label="Registrar devolução"><i class="ti ti-cash" aria-hidden="true"></i>${texto}</button>`;
-  el.innerHTML = `<div class="cartao"><div class="suave">Falta receber</div><div class="destaque" id="reemb-total">${num(total)}</div>
+  el.innerHTML = `<div class="cartao com-figura" data-figura="3"><div class="suave">Falta receber</div><div class="destaque" id="reemb-total">${num(total)}</div>
       <div class="suave">de ${pend.length} ${pend.length === 1 ? 'compra' : 'compras'}</div></div>
     ${pend.length ? `<div id="reemb-lista">${pend.map((g) => {
       const t = g.itens[0], parcelas = g.itens.sort((a, b) => a.installment_n - b.installment_n);
       const combinado = g.itens.some((x) => combinadoCents(x, devolucoes) > 0), abertas = parcelas.filter((x) => aReceberCents(x, devolucoes) > 0);
-      return `<article class="cartao reemb"><div class="reemb-topo"><div><h3>${esc(t.description || 'Gasto')}</h3>
+      return `<article class="cartao reemb" data-id="${t.id}"><div class="reemb-topo"><div><h3>${esc(t.description || 'Gasto')}</h3>
           <div class="suave">compra ${formatDateBR(t.purchase_date).slice(0, 5)}${parcelas.length > 1 ? ` · ${t.installment_total} parcelas` : ''}${combinado ? ' · a abater em dívida futura' : ''}</div></div>
           <div class="reemb-falta"><span class="suave">falta</span><strong>${num(g.falta)}</strong></div></div>
         <div class="barra receita" role="img" aria-label="Quanto já voltou"><div style="width:${Math.min(100, Math.round((g.voltou / g.total) * 100))}%"></div></div>
@@ -2184,8 +2297,8 @@ TELAS.orcamento = async function (el) {
   }
   const escalaBarra = Math.max(renda, planejado, 1);
   const segmentos = despesas.filter((t) => limite.has(t.id)).map((t) =>
-    `<div title="${esc(t.name)}" style="width:${(limite.get(t.id).monthly_cents / escalaBarra) * 100}%; background:${esc(t.color)}"></div>`).join('') +
-    (renda > planejado ? `<div title="Sobra" style="width:${((renda - planejado) / escalaBarra) * 100}%; background:var(--sobra)"></div>` : '');
+    `<div title="${esc(t.name)}" style="width:${(limite.get(t.id).monthly_cents / escalaBarra) * 100}%; --cor:${esc(t.color)}"></div>`).join('') +
+    (renda > planejado ? `<div class="sobra" title="Sobra" style="width:${((renda - planejado) / escalaBarra) * 100}%"></div>` : '');
 
   const investe = tagsDeInvestimento(meus, state.tags);
   const linhaDespesa = (t) => {
@@ -2193,7 +2306,7 @@ TELAS.orcamento = async function (el) {
     const st = statusBarra(gasto, lim, investe.has(t.id)), pct = lim ? Math.min(100, Math.round((gasto / lim) * 100)) : 0;
     return `<div class="orc-linha" data-tag="${t.id}">
       <div class="orc-topo">
-        <span class="bolinha" style="background:${esc(t.color)}; color:${corTextoSobre(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
+        <span class="bolinha" style="${corDaTag(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
         <span class="orc-nome">${esc(t.name)}</span>
         <label class="orc-campo"><span class="sr-only">Limite de ${esc(t.name)}</span>
           <input class="orc-limite" data-moeda inputmode="numeric" placeholder="Sem limite" value="${valorCampo(b)}"></label>
@@ -2207,7 +2320,7 @@ TELAS.orcamento = async function (el) {
     const b = limite.get(t.id), lim = b ? b.monthly_cents : 0, entrou = receitasTag.get(t.id) || 0;
     return `<div class="orc-linha" data-tag="${t.id}">
       <div class="orc-topo">
-        <span class="bolinha" style="background:${esc(t.color)}; color:${corTextoSobre(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
+        <span class="bolinha" style="${corDaTag(t.color)}"><i class="ti ti-${esc(t.icon)}"></i></span>
         <span class="orc-nome">${esc(t.name)}</span>
         <label class="orc-campo"><span class="sr-only">Quanto espera de ${esc(t.name)}</span>
           <input class="orc-limite" data-moeda inputmode="numeric" placeholder="Sem valor" value="${valorCampo(b)}"></label>
@@ -2225,7 +2338,7 @@ TELAS.orcamento = async function (el) {
     </div>
     <div class="resumo">
       <div class="cartao" id="orc-renda"><div class="rotulo">Entrou no mês</div><div class="valor positivo">${num(renda)}</div></div>
-      <div class="cartao" id="orc-planejado"><div class="rotulo">Limites planejados</div><div class="valor">${formatBRL(planejado)}</div>
+      <div class="cartao" id="orc-planejado"><div class="rotulo">Limites planejados</div><div class="valor"><span class="lim">${formatBRL(planejado)}</span></div>
         <div class="suave">${pctRenda(planejado)} do que entrou</div></div>
       <div class="cartao" id="orc-gasto"><div class="rotulo">Gasto até agora</div><div class="valor">${num(gastoComum)}</div>
         <div class="suave">sem extraordinários</div></div>
@@ -2248,8 +2361,8 @@ TELAS.orcamento = async function (el) {
         <div id="orc-receitas">${metasReceita.map(linhaReceita).join('') || '<p class="suave">Nenhuma tag de receita ainda.</p>'}</div></div>
     </div>`;
 
-  $('#orc-anterior', el).addEventListener('click', () => { mudarMes(-1); router.go('orcamento'); });
-  $('#orc-seguinte', el).addEventListener('click', () => { mudarMes(1); router.go('orcamento'); });
+  $('#orc-anterior', el).addEventListener('click', () => irParaMes(-1, 'orcamento'));
+  $('#orc-seguinte', el).addEventListener('click', () => irParaMes(1, 'orcamento'));
   ligarMascaras(el);
   $$('.orc-limite', el).forEach((campo) => {
     const salvar = async () => {
@@ -2280,7 +2393,7 @@ TELAS.orcamento = async function (el) {
 // ---------- dashboards ----------
 // Cada gráfico tem os próprios filtros; eles ficam salvos neste navegador e não mexem na tela Mês.
 const MEDIDAS = { gastos: 'Gastos', receitas: 'Receitas', investido: 'Investido', doacoes: 'Doações', livre: 'Livre (sobra)' };
-const SERIES_EVO = [['receitas', 'Entrou', '#5B7A3A'], ['gastos', 'Saiu', '#C68B59'], ['investido', 'Investido', '#3B2416'], ['doacoes', 'Doado', '#9C6644']];
+const SERIES_EVO = [['receitas', 'Entrou', '--serie-entrou'], ['gastos', 'Saiu', '--serie-saiu'], ['investido', 'Investido', '--serie-investido'], ['doacoes', 'Doado', '--serie-doado']];
 
 function filtrosPadrao() {
   const t = todayISO(), ano = Number(t.slice(0, 4)), mes = Number(t.slice(5, 7));
@@ -2362,7 +2475,7 @@ TELAS.dashboards = async function (el) {
           <strong id="dash-total-gasto">${num(totalGasto)}</strong></p>
         ${porTag.length ? `<div class="grafico" style="height:${F.tag.formato === 'rosca' ? 260 : Math.max(160, porTag.length * 36)}px"><canvas id="graf-tag"></canvas></div>` : ''}
         <div class="chips" style="margin-top:10px">${porTag.map(([k, v]) =>
-          `<button class="chip dash-tag ${k === aberta ? 'ativo' : ''}" data-tag="${k}"><span class="ponto" style="background:${esc(tagVisual(k === 'sem-tag' ? null : k).cor)}"></span>${esc(k === 'sem-tag' ? 'Sem tag' : tagNome(k))} · ${num(v)}</button>`).join('')}${zeradas.length ? `<button class="chip" id="dash-todas">${state.dash.todas ? 'Esconder tags sem gasto' : `Ver as ${zeradas.length} sem gasto`}</button>` : ''}</div>
+          `<button class="chip dash-tag ${k === aberta ? 'ativo' : ''}" data-tag="${k}"><span class="ponto" style="--cor:${esc(tagVisual(k === 'sem-tag' ? null : k).cor)}"></span>${esc(k === 'sem-tag' ? 'Sem tag' : tagNome(k))} · ${num(v)}</button>`).join('')}${zeradas.length ? `<button class="chip" id="dash-todas">${state.dash.todas ? 'Esconder tags sem gasto' : `Ver as ${zeradas.length} sem gasto`}</button>` : ''}</div>
         ${semTags ? '<p class="vazio">Crie tags em Tags para ver aqui para onde vai o dinheiro.</p>'
           : totalGasto === 0 ? '<p class="suave">Nenhum gasto neste período ainda.</p>'
           : '<p class="suave">Toque numa tag para ver as subtags.</p>'}
@@ -2445,12 +2558,12 @@ TELAS.dashboards = async function (el) {
   const tipoComp = linhaOuBarra(F.comp.formato);
   desenharGrafico('graf-comparativo', tipoComp, anosComp.map(String), [{
     label: MEDIDAS[F.comp.medida], data: valoresPorAno(todos, anosComp, mesComp, F.comp.medida).map(reais),
-    ...estilo(tipoComp === 'bar' ? anosComp.map((a) => (a === anoAtual ? '#3B2416' : '#C68B59')) : '#3B2416', tipoComp),
+    ...estilo(tipoComp === 'bar' ? anosComp.map((a) => (a === anoAtual ? '--graf-atual' : '--graf-outros')) : '--graf-atual', tipoComp),
   }]);
   const tipoAp = linhaOuBarra(F.ap.formato);
   const valoresAp = F.ap.modo === 'acumulado' ? acumular(serieAp) : serieAp;
   desenharGrafico('graf-aportes', tipoAp, MESES_CURTOS,
-    [{ label: F.ap.modo === 'acumulado' ? 'Acumulado' : 'Aportado', data: valoresAp.map(reais), ...estilo('#6F4E37', tipoAp) }]);
+    [{ label: F.ap.modo === 'acumulado' ? 'Acumulado' : 'Aportado', data: valoresAp.map(reais), ...estilo('--graf-aporte', tipoAp) }]);
 };
 
 // ---------- ano ----------
@@ -2477,14 +2590,14 @@ TELAS.ano = async function (el) {
     </div>
     <div class="grade" id="grade-ano">${serie.map((m) => {
       const livre = m.receitas - m.gastos - m.investido - m.doacoes;
-      return `<button class="cartao mes-ano" data-mes="${m.mes}" style="text-align:left">
+      return `<button class="cartao mes-ano com-figura" data-mes="${m.mes}" data-figura="${((m.mes - 1) % 6) + 1}">
         <h3>${MESES[m.mes - 1]}</h3>
         <div class="suave">Entrou <span class="positivo">${num(m.receitas)}</span></div>
         <div class="suave">Saiu ${num(m.gastos + m.investido + m.doacoes)}</div>
         <div><strong class="${livre < 0 ? 'negativo' : ''}">Livre ${num(livre)}</strong></div></button>`;
     }).join('')}</div>`;
-  $('#ano-anterior', el).addEventListener('click', () => { state.year -= 1; router.go('ano'); });
-  $('#ano-seguinte', el).addEventListener('click', () => { state.year += 1; router.go('ano'); });
+  $('#ano-anterior', el).addEventListener('click', () => irParaMes(-12, 'ano'));
+  $('#ano-seguinte', el).addEventListener('click', () => irParaMes(12, 'ano'));
   $$('.mes-ano', el).forEach((b) => b.addEventListener('click', () => { state.month = Number(b.dataset.mes); router.go('mes'); }));
 };
 
@@ -2511,12 +2624,21 @@ TELAS.config = async function (el) {
       <label class="campo"><span>Nome de exibição</span><input id="config-nome" value="${esc(eu.name)}"></label>
       <button class="btn" id="config-salvar-nome" style="margin-top:10px">Salvar nome</button>
       <p class="suave">Entrou como ${esc(state.user.email || '')}.</p></div>
-    <div class="cartao"><h2>Aparência</h2>
+    <div class="cartao" id="aparencia"><h2>Aparência</h2>
+      <p class="aj-rotulo">Tema</p><div class="aj-temas" id="aj-temas" role="group" aria-label="Tema"></div>
+      <div id="aj-campo-desenho"><p class="aj-rotulo">Desenho</p><div class="aj-desenhos" id="aj-desenhos" role="group" aria-label="Desenho"></div></div>
+      <div id="aj-campo-cor"><p class="aj-rotulo">Cor</p><div class="aj-cores" id="aj-cores" role="group" aria-label="Cor"></div></div>
+      <p class="aj-rotulo">Claro ou escuro</p>
       <div class="chips" id="tema-opcoes">
         <button type="button" class="chip" data-tema="auto"><i class="ti ti-device-mobile"></i>Automático</button>
         <button type="button" class="chip" data-tema="claro"><i class="ti ti-sun"></i>Claro</button>
         <button type="button" class="chip" data-tema="escuro"><i class="ti ti-moon"></i>Escuro</button></div>
-      <p class="suave" style="margin-bottom:0">Automático segue o tema do celular ou do computador. A escolha fica guardada neste aparelho.</p></div>
+      <p class="aj-rotulo">Animações</p>
+      <div class="chips" id="mov-opcoes">
+        <button type="button" class="chip" data-nivel="tudo">Completas</button>
+        <button type="button" class="chip" data-nivel="uso">Só as de uso</button>
+        <button type="button" class="chip" data-nivel="nada">Desligadas</button></div>
+      <p class="suave" style="margin-bottom:0">Automático segue o celular ou o computador. As animações completas também movem o desenho do alto do Mês. As escolhas ficam guardadas neste aparelho.</p></div>
     <div class="cartao" id="lembrete-cartao"><h2>Lembrete diário</h2><p class="suave">Carregando…</p></div>
     <div class="cartao" id="frases-cartao"><h2>Minhas frases</h2></div>
     <div class="cartao"><h2>Backup e exportação</h2>
@@ -2576,15 +2698,52 @@ TELAS.config = async function (el) {
     ev.target.value = '';
   });
 
-  const desenharTema = () => $$('#tema-opcoes [data-tema]', el).forEach((b) => {
-    const on = b.dataset.tema === lerTema();
-    b.classList.toggle('ativo', on); b.setAttribute('aria-pressed', String(on));
-  });
-  desenharTema();
-  $$('#tema-opcoes [data-tema]', el).forEach((b) => b.addEventListener('click', () => { escolherTema(b.dataset.tema); desenharTema(); }));
-
+  montarAparencia(el);
   await montarLembrete(el);
 };
+
+// ---------- Configurações → Aparência ----------
+// Vale na hora. Cada cartão mostra um pedaço do próprio tema, na cor escolhida.
+const vistos = {}; // a última cor e o último desenho vistos em cada tema, para voltar a eles ao comparar
+function montarAparencia(el) {
+  const amostra = (v) => `<span class="aj-amostra" aria-hidden="true" ${v.cor ? `data-visual="${v.tema}" data-cor="${v.cor}" data-desenho="${v.desenho}"` : ''}>${desenhoDoTopo(v.tema, v.desenho || 'petala')}</span>`;
+  const opcoes = (id, lista) => { // lista: [chave, escolha, desenho, nome, ativa]
+    $(id, el).innerHTML = lista.map(([k, , desenho, nome, ativa]) => `<button type="button" data-opcao="${k}" aria-pressed="${ativa}">${desenho}<span>${nome}</span></button>`).join('');
+    $$('button', $(id, el)).forEach((b, i) => b.addEventListener('click', () => {
+      const nova = lista[i][1];
+      $$('button', $(id, el)).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); // responde já; o tema abre quando as letras chegarem
+      trocar(b, nova).then(() => { const novo = $(`${id} [data-opcao="${lista[i][0]}"]`, el); if (novo) novo.focus({ preventScroll: true }); });
+    }));
+  };
+  // A tela toda muda de tema em círculo, a partir do botão tocado.
+  const trocar = (botao, visual) => Mov.revelar(botao, () => { escolherVisual(visual); desenhar(); Mov.marcarNav($('#barra-nav')); }, () => prepararVisual(visual));
+  const desenhar = () => {
+    const v = lerVisual(), tema = TEMAS.find((t) => t.id === v.tema);
+    vistos[v.tema] = v;
+    $('#aparencia', el).dataset.tema = temaEscuroAtivo() ? 'escuro' : 'claro'; // as amostras acompanham, também no Café automático
+    opcoes('#aj-temas', [{ id: 'cafe', nome: 'Café' }, ...TEMAS].map((t) => {
+      const nova = vistos[t.id] || conferirVisual({ tema: t.id });
+      return [t.id, nova, amostra(nova), t.nome, t.id === v.tema];
+    }));
+    $('#aj-campo-desenho', el).hidden = v.tema !== 'azulejo';
+    opcoes('#aj-desenhos', DESENHOS.map(([id, nome]) => [id, { ...v, desenho: id }, amostra({ ...v, desenho: id }), nome, id === v.desenho]));
+    $('#aj-campo-cor', el).hidden = !tema;
+    opcoes('#aj-cores', (tema ? tema.cores : []).map(([id, nome, [a, b, c]]) =>
+      [id, { ...v, cor: id }, `<i class="aj-cor" aria-hidden="true" style="background:conic-gradient(${a} 0 50%, ${b} 0 75%, ${c} 0)"></i>`, nome, id === v.cor]));
+    $$('#tema-opcoes [data-tema]', el).forEach((b) => marcar(b, b.dataset.tema === lerTema()));
+    $$('#mov-opcoes [data-nivel]', el).forEach((b) => marcar(b, b.dataset.nivel === raiz.dataset.mov));
+  };
+  desenhar();
+  $$('#tema-opcoes [data-tema]', el).forEach((b) => b.addEventListener('click', () => {
+    const antes = temaEscuroAtivo();
+    escolherTema(b.dataset.tema);
+    const depois = temaEscuroAtivo();
+    $$('#tema-opcoes [data-tema]', el).forEach((x) => marcar(x, x === b));
+    if (antes === depois) return; // de Automático para o mesmo claro: nada muda na tela
+    desenhar();
+  }));
+  $$('#mov-opcoes [data-nivel]', el).forEach((b) => b.addEventListener('click', () => { escolherMov(b.dataset.nivel); desenhar(); }));
+}
 
 // ---------- Configurações → Lembrete diário e frases ----------
 // Tudo salva sozinho ao mudar. A notificação é enviada pela Edge Function "lembrete-diario" (ver supabase/functions).
@@ -2817,7 +2976,7 @@ async function montarLembrete(el) {
     const possiveis = frasesPermitidas(L.frases, R(), state.user.id);
     const exemplo = possiveis.find((f) => f.owner_id === state.user.id) || possiveis[0] || null;
     const t = textoLembrete({ ...R(), titulo: String(R().titulo).trim(), mensagem: String(R().mensagem).trim() }, exemplo);
-    $('#lembrete-previa', el).innerHTML = `<div class="previa-notif"><img src="icone-192.png" alt="">
+    $('#lembrete-previa', el).innerHTML = `<div class="previa-notif"><img src="icone-neutro-192.png" alt="">
       <div><strong>${esc(t.titulo)}</strong><p>${esc(t.corpo)}</p></div></div>`;
   }
 
@@ -2906,27 +3065,12 @@ async function importarBackup(tabelas) {
   return r;
 }
 
-// ---------- tema (auto segue o celular; claro; escuro) ----------
-function lerTema() { try { return localStorage.getItem('tema') || 'auto'; } catch (e) { return 'auto'; } }
-function temaEscuroAtivo() {
-  const t = lerTema();
-  return t === 'escuro' || (t === 'auto' && !!window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
-}
-function aplicarTema() {
-  const t = lerTema();
-  if (t === 'claro' || t === 'escuro') document.documentElement.setAttribute('data-tema', t);
-  else document.documentElement.removeAttribute('data-tema');
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', temaEscuroAtivo() ? '#2B1E16' : '#3B2416');
-}
-function escolherTema(t) {
-  try { localStorage.setItem('tema', t); } catch (e) { /* ignora */ }
-  aplicarTema();
-}
+// ---------- tema ----------
 // Celular trocou de claro para escuro (ou o contrário) com o app aberto: acompanha e redesenha os gráficos.
 if (window.matchMedia) {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     aplicarTema();
+    if (state.user) mostrarCena(state.tela);
     if (state.user && Object.keys(graficos).length) router.go(state.tela);
   });
 }
@@ -2945,9 +3089,10 @@ function aplicarOcultar(ligar) {
 // ---------- login e menu ----------
 function mostrarLogin() {
   // Nada da conta anterior fica na página para quem entrar depois.
-  router.vez = (router.vez || 0) + 1;
-  fecharModal();
-  $$('main > .tela').forEach((s) => { s.innerHTML = ''; });
+  router.vez = (router.vez || 0) + 1; router.abriu = false;
+  fecharModal(); $('#modal').innerHTML = '';
+  $('#heroi-saldo').innerHTML = '';
+  $$('main > .tela').forEach((s) => { s.innerHTML = ''; delete s.dataset.periodo; });
   mesDados = { txs: [], todos: [], devolucoes: [] };
   state.tags = []; state.people = []; state.dash = { tagAberta: null };
   $('#aviso').hidden = true; $('#cabecalho-usuario').textContent = '';
@@ -2955,6 +3100,11 @@ function mostrarLogin() {
   $('#tela-login').hidden = false;
   $('#login-erro').textContent = '';
   $('#login-senha').value = '';
+  const v = lerVisual();
+  $('#login-arte').innerHTML = desenhoDoTopo(v.tema, v.desenho);
+  $('#heroi-arte').dataset.chave = '';
+  Cena.ligar($('#login-arte'));
+  pintarBarra();
 }
 async function entrouNoApp(user) {
   state.user = user;
@@ -2981,6 +3131,7 @@ function ligarCasca() {
   $('#olho').addEventListener('click', () => {
     const ligar = !document.body.classList.contains('ocultar-valores');
     aplicarOcultar(ligar);
+    Mov.piscar($('#olho .ti'));
     try { localStorage.setItem('ocultar-valores', ligar ? '1' : '0'); } catch (e) { /* ignora */ }
   });
   $('#menu-botao').addEventListener('click', () => {
@@ -3002,6 +3153,18 @@ function ligarCasca() {
     pedirParaFechar();
   });
   $('#novo-lancamento').addEventListener('click', () => abrirLancamento());
+  const marcarNav = () => { if (!$('#app').hidden) Mov.marcarNav($('#barra-nav')); };
+  window.addEventListener('resize', marcarNav);
+  if (document.fonts) document.fonts.addEventListener('loadingdone', marcarNav);
+  // Rolou para baixo da cena: o cabeçalho volta a ser uma barra.
+  new IntersectionObserver((lista) => {
+    const app = $('#app'), rolou = !lista.at(-1).isIntersecting;
+    if (!app.classList.contains('com-cena') || app.classList.contains('rolou') === rolou) return;
+    app.classList.toggle('rolou', rolou);
+    lugarDoOlho(); pintarBarra();
+    Mov.animar($('#cabecalho'), [{ opacity: Number(!rolou), visibility: 'visible' }, { opacity: Number(rolou), visibility: 'visible' }], { duration: 180, easing: 'ease' });
+  }, { rootMargin: '-64px 0px 0px' }).observe($('#heroi'));
+  aplicarTema();
   // App que ficou aberto e voltou em outro dia: atualiza (e vai ao mês novo, se estava no mês corrente).
   document.addEventListener('visibilitychange', () => {
     const hoje = todayISO();
@@ -3022,17 +3185,23 @@ const BRL_CURTO = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 
 function reais(cents) { return Math.round(cents) / 100; }
 
 // Cores dos gráficos lidas do tema na hora de desenhar (claro ou escuro).
-function corTema(nome) { return getComputedStyle(document.documentElement).getPropertyValue(nome).trim(); }
-// O café-escuro e o mocha das séries somem no fundo escuro: trocados pelas versões do tema.
+function corTema(nome) { return corParaCanvas(`var(${nome})`); }
+// "--nome" é uma série do gráfico; o resto é cor de tag, que o tema traz para a própria paleta.
 function corDaSerie(c) {
-  const troca = (x) => (x === '#3B2416' ? corTema('--grafico-forte') : x === '#6F4E37' ? corTema('--mocha') : x);
+  const troca = (x) => (x.startsWith('--') ? corTema(x) : corDaTagNoGrafico(x));
   return Array.isArray(c) ? c.map(troca) : troca(c);
+}
+function corDaTagNoGrafico(hex) {
+  if (temTema()) return corParaCanvas(`oklch(from ${hex} var(--tag-viva) min(c, .13) h)`) || hex;
+  // No Café escuro, o café-escuro e o mocha somem no fundo: trocados pelas versões do tema.
+  return /^#3B2416$/i.test(hex) ? corTema('--grafico-forte') : /^#6F4E37$/i.test(hex) ? corTema('--mocha') : hex;
 }
 
 function desenharGrafico(canvasId, tipo, labels, datasets, opcoes = {}) {
   const canvas = document.getElementById(canvasId);
   if (!canvas || !window.Chart) return;
-  if (graficos[canvasId]) graficos[canvasId].destroy();
+  const anterior = graficos[canvasId], assinatura = JSON.stringify([tipo, labels, datasets]);
+  if (anterior) anterior.destroy();
   datasets = datasets.map((d) => ({ ...d,
     ...(d.backgroundColor ? { backgroundColor: corDaSerie(d.backgroundColor) } : {}),
     ...(d.borderColor ? { borderColor: corDaSerie(d.borderColor) } : {}),
@@ -3040,7 +3209,8 @@ function desenharGrafico(canvasId, tipo, labels, datasets, opcoes = {}) {
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', datasets.map((d) => `${d.label}: ${labels.map((l, i) => `${l} ${formatBRL(Math.round((d.data[i] || 0) * 100))}`).join(', ')}`).join('. '));
   const curto = (t) => (String(t).length > 16 ? String(t).slice(0, 15) + '…' : t);
-  const semMovimento = !!window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Igual ao que já estava na tela (mudou o filtro de outro gráfico): aparece pronto. Mudou: cada barra parte da altura que tinha.
+  const igual = anterior && anterior.assinatura === assinatura && state.telaAnterior === 'dashboards', parado = !Mov.ligado() || igual;
   const textoSuave = corTema('--texto-suave'), grade = corTema('--latte');
   const horizontal = opcoes.horizontal;
   const valores = datasets.flatMap((d) => d.data).filter((v) => typeof v === 'number');
@@ -3050,13 +3220,15 @@ function desenharGrafico(canvasId, tipo, labels, datasets, opcoes = {}) {
     min: temNegativo ? undefined : 0, max: esc_.max, beginAtZero: true,
     ticks: { color: textoSuave, stepSize: esc_.step, maxRotation: 0, autoSkipPadding: 10, callback: (v) => (Math.abs(v) >= 1000 ? BRL_CURTO : BRL_INTEIRO).format(v) },
   };
-  graficos[canvasId] = new Chart(canvas, {
+  if (Chart.defaults) Chart.defaults.font.family = temTema() ? getComputedStyle(document.body).fontFamily : "'Helvetica Neue', 'Helvetica', 'Arial', sans-serif"; // no Café, a letra padrão do Chart.js, como sempre foi
+  const novos = { labels, datasets }, velhos = !parado && anterior && anterior.tipo === tipo && state.telaAnterior === 'dashboards' ? anterior.data : null;
+  const grafico = graficos[canvasId] = new Chart(canvas, {
     type: tipo,
-    data: { labels, datasets },
+    data: velhos ? { labels: velhos.labels, datasets: velhos.datasets.map((d, i) => ({ ...(datasets[i] || d), data: d.data })) } : novos,
     options: {
-      responsive: true, maintainAspectRatio: false, ...(semMovimento ? { animation: false } : {}), indexAxis: horizontal ? 'y' : 'x',
+      responsive: true, maintainAspectRatio: false, animation: parado || velhos ? false : { duration: 650, easing: 'easeOutQuart' }, indexAxis: horizontal ? 'y' : 'x',
       plugins: {
-        legend: { display: datasets.length > 1, position: 'top', labels: { color: corTema('--texto'), boxWidth: 12, font: { family: 'Inter' } } },
+        legend: { display: datasets.length > 1, position: 'top', labels: { color: corTema('--texto'), boxWidth: 12 } },
         tooltip: { callbacks: { label: (c) => {
           const v = typeof c.parsed === 'number' ? c.parsed : c.parsed[horizontal ? 'x' : 'y'];
           const nome = tipo === 'doughnut' ? c.label : c.dataset.label;
@@ -3073,6 +3245,8 @@ function desenharGrafico(canvasId, tipo, labels, datasets, opcoes = {}) {
       onClick: opcoes.onClick,
     },
   });
+  Object.assign(grafico, { tipo, assinatura });
+  if (velhos) { grafico.options.animation = { duration: 480, easing: 'easeOutQuart' }; grafico.data = novos; grafico.update(); }
 }
 /* === FIM 6 === */
 

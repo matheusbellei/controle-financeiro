@@ -1,0 +1,101 @@
+/* Movimentos do app. O <html> diz quanto: data-mov="tudo" (uso e cena), "uso" (só o que ajuda a usar) ou "nada".
+   Quem pede menos movimento no aparelho começa em "nada"; a escolha fica em Configurações › Aparência.
+   Regras: resposta ao toque em até 0,3 s, janela em 0,4 s; só transform e opacity (altura, só ao abrir um campo); nada impede o toque.
+   O que depende do que mudou (número que rola, lista que se reorganiza) está em js/movimento.js. */
+:root { --sai: cubic-bezier(.23, 1, .32, 1); --vai: cubic-bezier(.77, 0, .175, 1); --folha-sobe: cubic-bezier(.32, .72, 0, 1); interpolate-size: allow-keywords; }
+:root[data-mov="nada"] *, :root[data-mov="nada"] *::before, :root[data-mov="nada"] *::after { transition: none !important; animation: none !important; }
+:root[data-mov="nada"] details::details-content { transition: none !important; } /* regra à parte: onde o navegador não conhece, só esta se perde */
+
+/* ===== Toque: tudo o que se aperta responde na hora ===== */
+:is(.btn, .chip, .btn-icone, .sel-btn, .data-btn, .linha-link, .mes-ano, #barra-nav button, .aj-temas button, .aj-desenhos button, .aj-cores button, .cal button, .icones button, .paleta button) {
+  transition: transform .14s var(--sai), background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .14s ease, opacity .16s ease; }
+:is(.btn, .chip, .sel-btn, .data-btn, .linha-link, .mes-ano, .aj-temas button):active { transform: scale(.97); }
+:is(.btn-icone, .cal button, .icones button, .paleta button, .aj-desenhos button, .aj-cores button, #barra-nav button):active { transform: scale(.92); }
+.item-abrir { transition: background-color .16s ease; }
+.item-abrir:active { background: color-mix(in srgb, var(--latte) 60%, transparent); transition-duration: 0s; }
+/* Em pixel, o botão afunda como tecla. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.btn, .chip):active { transform: translateY(2px); box-shadow: inset 0 -1px 0 rgba(var(--sombra-rgb), .3); }
+/* Gravando: só aparece se demorar, para não piscar no que é rápido. */
+.btn:disabled { opacity: .6; transition-delay: .18s; }
+
+/* ===== Barra de baixo: a marca desliza até a tela escolhida ===== */
+.nav-marca { position: absolute; left: 0; top: 0; background: var(--latte); border-radius: var(--rp, 999px); pointer-events: none; transition: transform .3s var(--folha-sobe); }
+#barra-nav.com-marca button.ativo .ti { background: none; }
+#barra-nav button .ti { position: relative; }
+
+/* ===== Janela: sobe de baixo no celular; no computador, chega de perto. Sai pelo mesmo caminho, mais rápido ===== */
+#modal-fundo { transition: display .24s allow-discrete; }
+#modal-fundo::before { transition: opacity .28s ease; }
+#modal { transition: transform .38s var(--folha-sobe), opacity .2s ease; }
+#modal-fundo[hidden] { pointer-events: none; }
+#modal-fundo[hidden]::before { opacity: 0; transition-duration: .22s; }
+#modal-fundo[hidden] #modal { transform: translateY(100%); transition-duration: .24s, .16s; }
+@starting-style { #modal-fundo:not([hidden])::before { opacity: 0; } #modal-fundo:not([hidden]) #modal { transform: translateY(100%); } }
+@media (min-width: 760px) {
+  #modal { transition-duration: .24s, .2s; transition-timing-function: var(--sai), ease; }
+  #modal-fundo[hidden] #modal { transform: translateY(8px) scale(.97); opacity: 0; transition-duration: .16s; }
+  @starting-style { #modal-fundo:not([hidden]) #modal { transform: translateY(14px) scale(.96); opacity: 0; } }
+}
+/* Campos que aparecem e somem: abrem espaço em vez de pular. Só depois de a janela abrir (.pronto), para ela não chegar se montando. */
+.pronto > :is(.campo, .chips, .mais-opcoes, #lanc-opcoes, #dev-nota, .desfazer-linha), .cal-painel, #filtros-extra {
+  transition: height .24s var(--sai), margin .24s var(--sai), padding .24s var(--sai), opacity .18s ease, display .24s allow-discrete, overflow 0s .24s allow-discrete; } /* cortado até terminar de abrir; depois solta, para a lista de tags poder sair do campo */
+.pronto > :is(.campo, .chips, .mais-opcoes, #lanc-opcoes, #dev-nota, .desfazer-linha)[hidden], .pronto > #lanc-opcoes.fora, .cal-painel[hidden], #filtros-extra[hidden] { height: 0; margin-block: 0; padding-block: 0; opacity: 0; overflow: clip; transition-delay: 0s; }
+@starting-style {
+  .pronto > :is(.campo, .chips, .mais-opcoes, #lanc-opcoes, #dev-nota, .desfazer-linha):not([hidden]), .cal-painel:not([hidden]), #filtros-extra:not([hidden]) { height: 0; margin-block: 0; padding-block: 0; opacity: 0; overflow: clip; }
+}
+.mais-opcoes .ti { transition: transform .24s var(--sai); }
+
+/* ===== Lista de tags, menu Mais e aviso: nascem de onde foram chamados ===== */
+.sel-lista { transform-origin: top center; transition: opacity .16s ease, transform .18s var(--sai), display .18s allow-discrete; }
+.sel-lista[hidden] { opacity: 0; transform: translateY(-4px) scale(.98); pointer-events: none; transition-duration: .12s; }
+@starting-style { .sel-lista:not([hidden]) { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.sel-btn > .ti { transition: transform .2s var(--sai); }
+.sel-btn[aria-expanded="true"] > .ti { transform: rotate(180deg); }
+#menu { transform-origin: calc(100% - 34px) 100%; transition: opacity .16s ease, transform .2s var(--sai), display .2s allow-discrete; }
+#menu[hidden] { opacity: 0; transform: translateY(6px) scale(.97); pointer-events: none; transition-duration: .13s; }
+@starting-style { #menu:not([hidden]) { opacity: 0; transform: translateY(10px) scale(.94); } }
+#aviso { transition: opacity .22s ease .1s, transform .26s var(--sai) .1s, display .26s allow-discrete; } /* dá passagem à janela que está descendo */
+#aviso[hidden] { opacity: 0; transform: translate(-50%, 10px); pointer-events: none; transition-duration: .18s; transition-delay: 0s; }
+@starting-style { #aviso:not([hidden]) { opacity: 0; transform: translate(-50%, 18px); } }
+/* O tempo que resta para desfazer. */
+#aviso { overflow: hidden; }
+#aviso .tempo { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: currentColor; opacity: .5; transform-origin: left; animation: tempo 5s linear forwards; }
+[data-mov="nada"] #aviso .tempo { display: none; }
+@keyframes tempo { to { transform: scaleX(0); } }
+/* O ✓ de "salvo" se desenha. */
+#aviso .feito { flex: none; width: 20px; height: 20px; margin-right: -4px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 22; animation: desenhar .32s .12s var(--sai) backwards; }
+@keyframes desenhar { from { stroke-dashoffset: 22; } }
+
+/* ===== Detalhes que abrem na própria linha ===== */
+[data-visual] summary { list-style: none; display: flex; align-items: center; gap: 6px; }
+[data-visual] summary::-webkit-details-marker { display: none; }
+[data-visual] summary::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 3px 0 2px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .22s var(--sai); }
+[data-visual] details[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+details::details-content { height: 0; opacity: 0; overflow: clip; transition: height .26s var(--sai), opacity .2s ease, content-visibility .26s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }
+
+/* ===== Telas ===== */
+:root:not([data-mov="nada"]) .esperando > :not(.nav-mes) { opacity: .5; transition: opacity .2s ease .06s; } /* pediu outro mês: o que está na tela já é passado */
+:is(#app .num, #resumo-filtro, .grafico canvas) { transition: filter .24s ease; } /* o olho embaça e desembaça no mesmo ritmo */
+.barra > div { transform-origin: left; } /* a barra cresce e encolhe pela ponta */
+.rola { display: inline-block; position: relative; clip-path: inset(0 -1px); }
+.rola > :last-child { position: absolute; left: 0; top: 0; }
+/* Troca de tema: o novo se abre a partir do botão tocado (js/movimento.js). */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* ===== Cena do topo (js/cenas.js) ===== */
+.cena-viva { position: absolute; top: 0; height: 148px; image-rendering: pixelated; }
+.peca { position: absolute; width: 48px; height: 48px; overflow: hidden; background: var(--heroi); }
+.peca svg { position: static !important; display: block; width: 48px; height: 48px; }
+.petala-solta { position: absolute; left: 0; top: 0; width: 9px; height: 8px; border-radius: 70% 30% 65% 35%; background: var(--sol); pointer-events: none; }
+/* Formas e Sumi-ê: as folhas balançam presas pela base, o galho cede, o sol respira. Param junto com a cena (.viva). */
+.heroi-arte:is(.viva) .folha { animation: balancar 4.6s ease-in-out calc(var(--i) * -.55s) infinite alternate; }
+.heroi-arte:is(.viva) .sol { transform-origin: 304px 70px; animation: respirar 7s ease-in-out infinite alternate; }
+.heroi-arte:is(.viva) .galho { transform-origin: 392px 26px; animation: ceder 6s ease-in-out infinite alternate; }
+.heroi-arte:is(.viva) .flor { animation: balancar 3.8s ease-in-out calc(var(--i) * -.7s) infinite alternate; }
+@keyframes balancar { from { transform: rotate(-3.5deg); } to { transform: rotate(4.5deg); } }
+@keyframes respirar { to { transform: translateY(-3px) scale(1.018); } }
+@keyframes ceder { from { transform: rotate(-.7deg); } to { transform: rotate(1deg); } }
+/* A linha de hoje, no Reino: o sopro corre da boca do dragão. Em passos inteiros do desenho, para não borrar o pixel, e por meio minuto. */
+[data-mov="tudo"][data-visual="reino"] .agora::before { animation: soprar .9s steps(4) 30; }
+@keyframes soprar { to { background-position: right top, right 32px top; } }

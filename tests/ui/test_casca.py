@@ -37,7 +37,7 @@ class Casca(UITest):
         self.page.wait_for_selector('#tela-login', state='visible')
         self.assertEqual(self.page.title(), 'Controle de Finanças Pessoais')
         self.assertIn('Controle de Finanças Pessoais', self.page.inner_text('#tela-login'))
-        self.assertNotIn('Café', self.page.content())
+        self.assertNotIn('Café', self.page.inner_text('body'))  # nome antigo do app; hoje é só o nome de um tema, em Configurações
 
     def test_service_worker_desligado_nos_testes(self):
         self.login()

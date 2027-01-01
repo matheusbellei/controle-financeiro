@@ -1,0 +1,243 @@
+/* Formas, letras e desenhos dos temas. Tudo aqui depende de [data-visual] no <html>: sem ele, vale o Café (só o index.html).
+   As cores ficam em temas-cores.css e os desenhos pequenos em temas-estampas.css (cópias da agenda); os desenhos em vetor, em js/temas.js;
+   as cenas em pixel, na pasta temas/. Os movimentos ficam em movimento.css. */
+
+/* ===== Ponte: os nomes de cor deste app apontam para os da agenda ===== */
+:root[data-visual] {
+  --texto: var(--espresso); --sobre-barra: var(--barra-texto); --sobre-barra-suave: var(--barra-suave);
+  --principal: var(--caramelo); --sobre-principal: var(--sobre-caramelo); --principal-hover: color-mix(in oklab, var(--caramelo) 88%, var(--espresso));
+  --chip-ativo: var(--caramelo); --sobre-chip: var(--sobre-caramelo); --sobre-cor: var(--espresso);
+  --receita: var(--cumprido); --alerta: var(--nao-feito); --atencao: var(--compensado); --sobre-alerta: var(--espuma);
+  --sobra: color-mix(in oklab, var(--cumprido) 42%, var(--latte)); --grafico-forte: var(--espresso);
+  --barra-cheia: color-mix(in oklab, var(--caramelo) 52%, var(--latte)); /* o orçamento em dia fica quieto: nos temas vermelhos, a cor cheia pareceria limite estourado */
+  /* Gráficos: cada série tem o próprio matiz em todos os temas, com um pouco do tom do tema por cima.
+     Conferidas nas 78 paletas: distinguíveis entre si, também para daltônicos, e com contraste acima de 3 no cartão. */
+  --tom-serie: 12%; --serie-entrou: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.58 .14 155)); --serie-saiu: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.48 .14 45));
+  --serie-investido: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.46 .14 270)); --serie-doado: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.62 .14 335));
+  --graf-atual: var(--caramelo); --graf-outros: color-mix(in oklab, var(--caramelo) 48%, var(--latte)); --graf-aporte: var(--serie-investido);
+}
+:root[data-visual][data-tema="escuro"] {
+  --tom-serie: 8%; --serie-entrou: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.68 .15 155)); --serie-saiu: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.6 .15 50));
+  --serie-investido: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.68 .15 260)); --serie-doado: color-mix(in oklab, var(--caramelo) var(--tom-serie), oklch(.6 .16 335));
+}
+
+/* ===== Letras e cantos de cada tema (os mesmos da agenda) =====
+   --fonte: textos, campos e botões. --fonte-titulo: títulos e valores grandes. As duas vêm dos links do Google Fonts no index.html. */
+:root[data-visual] { --altura-topo: 148px; --cab: 64px; --peso-titulo: 400; --t-barra: 20px; --t-titulo: 19px; --t-grande: 25px; --t-valor: 30px; }
+:root[data-visual="azulejo"] { --fonte: 'Nunito', system-ui, sans-serif; --altura-letra: .505; --altura-topo: 160px; }
+:root[data-visual="azulejo"][data-desenho="petala"] { --fonte-titulo: 'Young Serif', Georgia, serif; --r8: 9px 3px; --r10: 12px 4px; --r12: 14px 4px; --r14: 16px 4px; --r16: 26px 6px; --rp: 14px 5px; --raio: 20px 5px; --rfolha: 28px 6px 0 0; }
+:root[data-visual="azulejo"][data-desenho="estrela"] { --fonte-titulo: 'El Messiri', Georgia, serif; --peso-titulo: 600; --r8: 9px 9px 3px 3px; --r10: 12px 12px 4px 4px; --r12: 14px 14px 4px 4px; --r14: 16px 16px 4px 4px; --r16: 28px 28px 6px 6px; --rp: 14px 14px 5px 5px; --raio: 22px 22px 5px 5px; --rfolha: 32px 32px 0 0; }
+:root[data-visual="azulejo"][data-desenho="escama"] { --fonte-titulo: 'Gabriela', Georgia, serif; --r8: 3px 3px 9px 9px; --r10: 4px 4px 12px 12px; --r12: 4px 4px 14px 14px; --r14: 4px 4px 16px 16px; --r16: 6px 6px 28px 28px; --rp: 5px 5px 14px 14px; --raio: 5px 5px 22px 22px; --rfolha: 6px 6px 0 0; }
+:root[data-visual="azulejo"][data-desenho="ladrilho"] { --fonte: 'Jost', system-ui, sans-serif; --altura-letra: .49; --fonte-titulo: var(--fonte); --peso-titulo: 600; --r8: 0 0 9px 0; --r10: 0 0 13px 0; --r12: 0 0 15px 0; --r14: 0 0 18px 0; --r16: 0 0 30px 0; --rp: 0 0 13px 0; --raio: 0 0 24px 0; --rfolha: 0 30px 0 0; }
+:root[data-visual="formas"] { --fonte: 'Outfit', system-ui, sans-serif; --altura-letra: .505; --fonte-titulo: var(--fonte); --r8: 12px; --r10: 16px; --r12: 18px; --r14: 18px; --r16: 26px; --raio: 24px; --rfolha: 28px 28px 0 0; }
+:root[data-visual="sumi"] { --fonte: 'Zen Kaku Gothic New', system-ui, sans-serif; --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
+:root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 28px; --t-titulo: 28px; --t-grande: 28px; --t-valor: 34px; --altura-letra: .546;
+  --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --rb: 0px; --raio: 6px; --rfolha: 8px 8px 0 0; }
+:root[data-visual="castelo"] { --fonte: 'Grenze', Georgia, serif; --letreiro: 'Grenze Gotisch', Georgia, serif; --t-barra: 30px; }
+:root[data-visual="reino"] { --fonte: 'Alegreya Sans', system-ui, sans-serif; }
+:root[data-visual="biblioteca"] { --fonte: 'Bitter', Georgia, serif; }
+/* --altura-letra iguala a altura das minúsculas entre as letras: a da Inter (.546) nas estreitas e um pouco menor nas largas, que assim ocupam a mesma largura. Números sempre alinhados. */
+[data-visual] body { font-size-adjust: var(--altura-letra, .52); font-feature-settings: 'lnum'; }
+[data-visual] :is(h1, h2, #cabecalho-titulo, #heroi-titulo, .destaque, .valor-grande, .saldo-topo > .valor, .heroi-placa .valor, .ti) { font-size-adjust: none; }
+[data-visual] :is(h1, h2, #cabecalho-titulo, #heroi-titulo, .destaque, .valor-grande, .saldo-topo > .valor, .heroi-placa .valor) { font-family: var(--fonte-titulo); font-weight: var(--peso-titulo); letter-spacing: 0; }
+[data-visual] h1 { font-size: var(--t-grande); line-height: 1.15; }
+[data-visual] h2 { font-size: var(--t-titulo); line-height: 1.15; }
+[data-visual] h3 { font-size: 16px; }
+[data-visual] :is(.destaque, .valor-grande) { font-size: var(--t-valor); line-height: 1.2; }
+[data-visual] :is(#cabecalho-titulo, #heroi-titulo) { font-size: var(--t-barra); line-height: 32px; font-family: var(--letreiro, var(--fonte-titulo)); }
+
+/* ===== Peças comuns ===== */
+:root[data-visual] { scrollbar-color: var(--borda-campo) transparent; }
+[data-visual] ::selection { background: rgba(var(--caramelo-rgb), .3); }
+[data-visual] .btn { border-color: var(--linha); }
+[data-visual] .btn-principal { border-color: transparent; }
+[data-visual] #cabecalho .btn-icone:hover { background: var(--barra-realce); }
+[data-visual] #modal-fundo::before { background: rgba(var(--sombra-rgb), .5); }
+/* A caixinha de marcar sai do cinza do sistema e ganha o canto do tema. */
+[data-visual] input[type="checkbox"] { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; padding: 0; border: 1.5px solid var(--borda-campo); border-radius: var(--r8); background: var(--espuma); cursor: pointer; }
+[data-visual="formas"] input[type="checkbox"] { border-radius: 6px; }
+[data-visual] input[type="checkbox"]:checked { border-color: var(--caramelo); background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] input[type="checkbox"]:checked::before { content: '✓'; font: 700 13px/1 system-ui, sans-serif; }
+
+/* ===== Cabeçalho: beirada decorada em todas as telas, menos onde a cena aparece ===== */
+#cabecalho-enfeite { display: none; }
+[data-visual] #cabecalho::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; pointer-events: none; }
+[data-visual="azulejo"] #cabecalho-enfeite { display: block; position: absolute; left: 0; right: 0; top: 100%; height: 24px; overflow: hidden; pointer-events: none; background: var(--heroi); }
+[data-visual="azulejo"] #cabecalho-enfeite svg { width: 200%; height: 48px; transform: scale(.5); transform-origin: 0 0; }
+[data-visual="castelo"] #cabecalho::after { height: 8px; background: repeating-linear-gradient(90deg, var(--barra) 0 14px, transparent 14px 24px); }
+[data-visual="reino"] #cabecalho::after { height: 10px; background: linear-gradient(135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px, linear-gradient(-135deg, var(--barra) 50%, transparent 50%) 0 0 / 10px 10px; border-top: 2px solid var(--corda); }
+[data-visual="biblioteca"] #cabecalho::after { height: 6px; background: linear-gradient(var(--corda) 0 2px, var(--barra-realce) 2px 4px, color-mix(in srgb, var(--barra) 60%, #000) 4px); }
+[data-visual="formas"] #cabecalho::after { height: 10px; background: radial-gradient(circle at 50% 0, var(--barra) 9px, transparent 9.6px) 0 0 / 24px 10px; }
+[data-visual="sumi"] #cabecalho::after { height: 7px; margin: 0 12px; background: var(--tinta); opacity: .8; clip-path: polygon(0 45%, 6% 12%, 22% 26%, 41% 8%, 63% 22%, 84% 10%, 100% 38%, 91% 52%, 70% 62%, 48% 54%, 27% 78%, 9% 66%); }
+[data-visual] #cabecalho { min-height: calc(var(--cab) + env(safe-area-inset-top)); }
+@media (max-width: 380px) { [data-visual] #cabecalho-usuario { display: none; } } /* celular estreito: o título do tema é maior e precisa do lugar */
+[data-visual] main { padding-top: 26px; }
+[data-visual="azulejo"] main { padding-top: 40px; }
+
+/* ===== A cena do topo: no Mês e na entrada ===== */
+.heroi-arte { display: none; }
+[data-visual] .heroi-arte { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 148px; overflow: hidden; }
+.heroi-arte svg { position: absolute; inset: 0; }
+.arte-larga { width: 100%; height: 100%; }
+.arte-canto { left: auto !important; width: 390px; height: 148px; }
+.heroi-arte .arte-canto { right: min(0px, 100vw - 390px); } /* celular estreito: a arte escorrega para a direita, em vez de entrar por baixo do saldo */
+[data-visual="sumi"] .heroi-arte .arte-canto { right: min(-14px, 100vw - 404px); }
+.heroi-arte .arte-selo { inset: auto 14px 8px auto; width: 24px; height: 24px; } /* a assinatura do quadro: 金, ouro */
+[data-visual] #heroi { position: relative; height: calc(var(--altura-topo) + env(safe-area-inset-top)); margin-top: calc(-1 * (var(--cab) + env(safe-area-inset-top))); background: var(--heroi, var(--creme)); color: var(--topo-texto); }
+.com-cena main { padding-top: 14px; }
+/* Com a cena à vista, o título é parte dela e rola junto. Quando ela sai, entra a barra do cabeçalho (js em ligarCasca). */
+.com-cena:not(.rolou) #cabecalho { visibility: hidden; }
+#heroi-titulo { position: absolute; z-index: 1; left: 16px; top: calc(16px + env(safe-area-inset-top)); margin: 0; }
+:root[data-visual]:not([data-visual="azulejo"]):has(:is(.com-cena:not(.rolou), #tela-login:not([hidden]))) { --barra-do-celular: var(--heroi, var(--creme)); }
+
+/* A placa com o saldo. */
+.heroi-placa { position: absolute; left: max(16px, calc(50% - 474px)); bottom: 42px; display: grid; grid-template-columns: auto 1fr; align-content: center; }
+.heroi-placa:has(> #heroi-saldo:empty) { visibility: hidden; }
+#heroi-saldo { display: contents; }
+.heroi-placa .rotulo { font-size: 14px; line-height: 20px; white-space: nowrap; }
+.heroi-placa .valor { grid-row: 2; grid-column: 1 / -1; font-size: var(--t-valor); line-height: 1.15; white-space: nowrap; }
+.heroi-placa #olho { justify-self: start; margin: -12px -12px -12px 0; color: inherit; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa #olho { justify-self: end; }
+.heroi-placa #olho:hover { background: none; }
+[data-visual="azulejo"] .heroi-arte { height: 96px; }
+[data-visual="azulejo"] #heroi::before { content: ''; position: absolute; inset: 0 0 96px; background: var(--barra); }
+[data-visual="azulejo"] #heroi .heroi-placa { left: 0; bottom: 0; height: 96px; min-width: 196px; box-sizing: border-box; padding: 0 28px 10px max(16px, calc(50vw - 474px)); background: var(--barra); color: var(--barra-texto); }
+[data-desenho="petala"] .heroi-placa { border-radius: 0 0 48px 0; }
+[data-desenho="estrela"] .heroi-placa { border-radius: 0 40px 40px 0; }
+[data-desenho="escama"] .heroi-placa { mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; }
+[data-desenho="ladrilho"] .heroi-placa { padding-right: 56px !important; clip-path: polygon(0 0, 100% 0, 100% 24px, calc(100% - 24px) 24px, calc(100% - 24px) 48px, calc(100% - 48px) 48px, calc(100% - 48px) 100%, 0 100%); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background: var(--arte-topo) 100% 0 / 390px 296px; image-rendering: pixelated; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .heroi-arte { background-position-y: -148px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: max(12px, calc(50% - 474px)); bottom: -14px; min-width: 148px; box-sizing: border-box; padding: 6px 16px 9px 14px; border-radius: 4px; background: var(--placa); color: var(--placa-texto); box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .25); }
+[data-visual] .heroi-placa .negativo { color: inherit; }
+/* Mais largo que o desenho do celular: a cena vira panorama. Nos celulares largos, ela começa no trecho com o portão, o dragão ou a coruja. */
+@media (min-width: 391px) {
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background-image: var(--arte-larga); background-size: 1920px 296px; background-position-x: right; }
+}
+@media (min-width: 391px) and (max-width: 700px) {
+  [data-visual="castelo"] .heroi-arte { background-position-x: calc(50vw - 890px); }
+  [data-visual="reino"] .heroi-arte { background-position-x: calc(50vw - 1244px); }
+  [data-visual="biblioteca"] .heroi-arte { background-position-x: calc(50vw - 1400px); }
+}
+@media (min-width: 701px) { .so-celular { display: none; } [data-visual="formas"] .heroi-arte .arte-canto { right: 24px; } [data-visual="sumi"] .heroi-arte .arte-canto { right: 0; } }
+@media (max-width: 700px) { .arte-larga { display: none; } }
+
+/* Entrada */
+[data-visual] #tela-login { position: relative; padding-top: 180px; place-items: start center; }
+[data-visual] #tela-login .heroi-arte { top: 0; bottom: auto; background-color: var(--heroi, transparent); }
+[data-visual="azulejo"] #tela-login { padding-top: 128px; }
+[data-visual] #tela-login .marca .ti { display: none; }
+[data-visual] #tela-login .marca { margin-bottom: 16px; }
+
+/* ===== Uma paleta só: a cor da tag entra no tom do tema =====
+   Fica o matiz que a pessoa escolheu; a claridade e a força vêm do tema, com um pouco do tom dele por cima.
+   Assim azul, verde e roxo convivem em qualquer tema, e o ícone em cima é sempre legível. */
+:root[data-visual] { --tag-l: .83; --tag-c: .08; --tag-viva: .62; }
+:root[data-visual][data-tema="escuro"] { --tag-l: .42; --tag-c: .08; --tag-viva: .74; }
+@supports (color: oklch(from red l c h)) {
+  [data-visual] :is(.bolinha, .icone-tag, .pilula, .ponto, .bloco-tag, .barra-empilhada > div:not(.sobra)) {
+    --cor-t: color-mix(in oklab, oklch(from var(--cor, var(--mocha)) var(--tag-l) min(c, var(--tag-c)) h) 72%, var(--latte));
+    --cor-v: oklch(from var(--cor, var(--mocha)) var(--tag-viva) min(c, .13) h); }
+  [data-visual] :is(.bolinha, .item .icone-tag, .pilula) { background: var(--cor-t); color: var(--texto); }
+  [data-visual] :is(.ponto, .barra-empilhada > div:not(.sobra)) { background: var(--cor-v); }
+}
+/* A marca da tag tem a forma do tema: escudo, ovo de dragão, livro, peça de azulejo, folha e carimbo. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.bolinha, .icone-tag) { border-radius: 0; mask: var(--selo) center / 100% 100%; }
+[data-visual="biblioteca"] :is(.bolinha, .icone-tag) { padding-left: 4px; }
+[data-desenho="petala"] :is(.bolinha, .icone-tag) { border-radius: 60% 16%; }
+[data-desenho="estrela"] :is(.bolinha, .icone-tag) { border-radius: 0; clip-path: polygon(50% 0, 65% 14%, 85% 15%, 86% 35%, 100% 50%, 86% 65%, 85% 85%, 65% 86%, 50% 100%, 35% 86%, 15% 85%, 14% 65%, 0 50%, 14% 35%, 15% 15%, 35% 14%); }
+[data-desenho="escama"] :is(.bolinha, .icone-tag) { border-radius: 12% 12% 50% 50%; }
+[data-desenho="ladrilho"] :is(.bolinha, .icone-tag) { border-radius: 0 0 60% 0; }
+[data-visual="formas"] :is(.bolinha, .icone-tag) { border-radius: 62% 10% 62% 10%; }
+[data-visual="sumi"] :is(.bolinha, .icone-tag) { border-radius: 3px 8px 4px 7px; outline: 1px solid rgba(255, 255, 255, .5); outline-offset: -3px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .bolinha { width: 32px; height: 32px; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .item .icone-tag { width: 40px; height: 40px; }
+
+/* ===== Temas em pixel: cantos em degrau (onde o navegador sabe fazer) e sombra embaixo da peça ===== */
+@supports (corner-shape: notch) {
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(button, .btn, .chip, .cartao, .lista, .bloco, input, select, textarea, #menu, #modal, .cal, .sel-lista, .sel-op, .pilula, .data-btn, .heroi-placa, .previa-notif, #aviso, #filtros-extra, #filtros-n, .nav-marca, .aj-amostra) { corner-shape: notch; }
+}
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .btn { box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .14); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .btn-principal { box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .3); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.cartao, .lista, .bloco, .chip) { box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .1); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.barra, .barra-empilhada) { border-radius: 2px; }
+/* Limite estourado: além da cor, a barra fica listrada. Nos temas avermelhados, a cor sozinha não bastaria. */
+[data-visual] .barra.estourou > div { --risca: color-mix(in oklab, var(--alerta) 62%, var(--latte)); background: repeating-linear-gradient(-45deg, var(--alerta) 0 6px, var(--risca) 6px 9px); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .barra.estourou > div { background: repeating-linear-gradient(90deg, var(--alerta) 0 6px, var(--risca) 6px 8px); }
+@media (min-width: 381px) { [data-visual="biblioteca"] #modal .chips .chip { padding-inline: 12px; } }
+
+/* ===== Barra de baixo: o + tem a forma do tema ===== */
+[data-visual] #barra-nav #novo-lancamento { position: relative; background: none; box-shadow: none; filter: drop-shadow(0 5px 5px rgba(var(--sombra-rgb), .3)); }
+[data-visual] #novo-lancamento::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--principal); border-radius: 50%; }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) #barra-nav #novo-lancamento { width: 64px; height: 64px; margin-top: -28px; corner-shape: round; filter: drop-shadow(0 4px 0 rgba(var(--sombra-rgb), .35)); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) #novo-lancamento::before { border-radius: 0; mask: var(--selo) center / 100% 100%; }
+[data-visual="biblioteca"] #novo-lancamento { padding-left: 6px !important; }
+[data-desenho="petala"] #novo-lancamento::before { border-radius: 60% 16%; }
+[data-desenho="estrela"] #novo-lancamento::before { border-radius: 0; clip-path: polygon(50% 0, 65% 14%, 85% 15%, 86% 35%, 100% 50%, 86% 65%, 85% 85%, 65% 86%, 50% 100%, 35% 86%, 15% 85%, 14% 65%, 0 50%, 14% 35%, 15% 15%, 35% 14%); }
+[data-desenho="estrela"] #barra-nav #novo-lancamento { width: 66px; height: 66px; margin-top: -30px; }
+[data-desenho="escama"] #novo-lancamento::before { border-radius: 12% 12% 50% 50%; }
+[data-desenho="ladrilho"] #novo-lancamento::before { border-radius: 0 0 60% 0; }
+[data-visual="formas"] #novo-lancamento::before { border-radius: 62% 10% 62% 10%; }
+[data-visual="sumi"] #novo-lancamento::before { border-radius: 47% 53% 50% 50% / 52% 48% 54% 46%; }
+
+/* ===== Linha de hoje, na lista de lançamentos: a "linha do agora" da agenda (os desenhos ficam em temas-estampas.css) ===== */
+[data-visual] .agora { display: block; flex: 1; align-self: center; position: relative; height: 0; margin-left: -8px; }
+[data-visual] .hoje .dia-topo > span:first-child { padding: 3px 10px; margin-left: -4px; border-radius: var(--rp); background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] .hoje .dia-topo { align-items: center; }
+[data-visual] .agora::before { content: ''; position: absolute; left: 0; right: 0; box-sizing: border-box; }
+/* Espada, sopro do dragão e pena com tinta mágica: a ponta fica na direita e o corpo se repete até ela. */
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .agora::before { top: calc(1px - var(--agora-meio)); height: var(--agora-a); padding-right: var(--agora-l); background: var(--agora-ponta) right top / var(--agora-l) 100% no-repeat border-box, var(--agora-corpo) right top / auto 100% repeat-x content-box; }
+[data-visual="azulejo"] .agora::before { top: -5px; height: 10px; background: var(--caramelo); mask: var(--agora-b) 0 0 / 20px 10px repeat-x; }
+[data-visual="formas"] .agora::before { top: -7px; height: 14px; padding-right: 18px; background: var(--tinta); mask: var(--agora-ponta) right top / 18px 14px no-repeat border-box, var(--agora-corpo) right top / 36px 14px repeat-x content-box; }
+[data-visual="sumi"] .agora::before { top: -4px; right: 8px; height: 8px; background: var(--tinta); mask: var(--alto) 0 0 / 100% 100%; }
+[data-visual="sumi"] .agora::after { content: ''; position: absolute; right: 2px; top: -8px; width: 16px; height: 16px; background: radial-gradient(circle, var(--espuma) 1.6px, var(--sol) 2.2px); mask: var(--flor) 0 0 / 100% 100%; }
+/* Lista vazia: o desenho do tema no lugar da carteira. */
+[data-visual] .vazio .ti-wallet { display: inline-block; width: 110px; height: 46px; margin-bottom: 6px; background: var(--caramelo); opacity: .55; mask: var(--g3, var(--estampa)) center / var(--g3-t, 28px 28px) no-repeat; }
+[data-visual="azulejo"] .vazio .ti-wallet { height: 28px; width: 112px; mask-repeat: repeat; mask-position: 0 0; }
+[data-visual] .vazio .ti-wallet::before { content: none; }
+
+/* ===== Desenhos pequenos nos cartões de Tags, do Ano e de Reembolsos =====
+   Cada tema tem seis (--g1 a --g6, e os pequenos --p1 a --p6); data-figura diz qual, para vizinhos não repetirem.
+   Regra: o desenho nunca fica por baixo de texto ou botão. */
+@supports (mask-composite: intersect) {
+  [data-visual] .com-figura { position: relative; isolation: isolate; }
+  [data-visual] .com-figura::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; opacity: var(--forca, .4);
+    --onde: calc(100% - var(--lado, 0px)) calc(100% - var(--chao, 0px));
+    background: var(--flores, none) var(--tom, var(--caramelo)); background-position: var(--onde); background-size: var(--forma-t, var(--estampa-t)); background-repeat: no-repeat;
+    mask: var(--forma, var(--estampa)) var(--onde) / var(--forma-t, var(--estampa-t)) no-repeat; }
+  [data-visual] .bloco-tag { --tom: var(--cor-v, var(--cor)); }
+  [data-visual] .com-figura.arquivada::after { display: none; }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .com-figura { --lado: 12px; --chao: 4px; }
+  [data-visual="reino"] .com-figura { --chao: 8px; }
+  [data-visual="sumi"] .com-figura { --tom: var(--tinta); --forca: .75; }
+  [data-visual="azulejo"] .com-figura { --teto: 46px; --canto: 130px 62px; }
+  [data-visual="azulejo"] .com-figura::after { mask: var(--estampa) right bottom / var(--estampa-t), var(--recorte, radial-gradient(var(--canto) at 100% 100%, #000 34%, transparent)), linear-gradient(to top, #000 var(--teto), transparent 0), linear-gradient(to left, #000 calc(var(--largo, 60%) - 20px), transparent var(--largo, 60%)); mask-composite: intersect; }
+  /* Seis recortes das mesmas peças: canto, coluna, barrado, peça grande, escada e xadrez. */
+  [data-visual="azulejo"] [data-figura="2"] { --recorte: linear-gradient(to left, #000 28px, transparent 28px); }
+  [data-visual="azulejo"] [data-figura="3"] { --recorte: linear-gradient(to top, #000 14px, transparent 14px), linear-gradient(to left, #000 30%, transparent 90%); }
+  [data-visual="azulejo"] [data-figura="4"] { --estampa-t: 56px 56px; --recorte: linear-gradient(to left, #000 56px, transparent 56px); }
+  [data-visual="azulejo"] [data-figura="5"] { --recorte: linear-gradient(to top left, #000 49.5%, transparent 50%) right bottom / 112px 56px no-repeat; }
+  [data-visual="azulejo"] [data-figura="6"] { --recorte: repeating-conic-gradient(#000 0 25%, transparent 0 50%) right bottom / 56px 56px, linear-gradient(to left, #000 50%, transparent); }
+}
+
+/* ===== Configurações › Aparência (vale também no Café) ===== */
+.aj-rotulo { margin: 14px 0 6px; font-size: 13px; color: var(--texto-suave); }
+h2 + .aj-rotulo { margin-top: 8px; }
+.aj-temas { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 10px; }
+:is(.aj-desenhos, .aj-cores) { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+:is(.aj-temas, .aj-desenhos, .aj-cores) button { display: grid; justify-items: center; align-content: start; gap: 6px; min-width: 0; padding: 6px 6px 8px; border: 2px solid transparent; border-radius: var(--r12, 12px); background: var(--creme); font-size: 14px; }
+:is(.aj-temas, .aj-desenhos, .aj-cores) button[aria-pressed="true"] { border-color: var(--caramelo); font-weight: 600; }
+.aj-amostra { position: relative; display: block; width: 100%; height: 74px; overflow: hidden; border-radius: var(--r8, 8px); background: var(--heroi, var(--creme)); }
+.aj-amostra svg { position: absolute; inset: 0; }
+.aj-desenhos .aj-amostra { height: 48px; }
+.aj-amostra:is([data-visual="formas"], [data-visual="sumi"]) { background: var(--creme); }
+.aj-amostra:not([data-visual]) { background: linear-gradient(#3B2416 0 22px, #F5EBDD 22px); }
+.aj-amostra:not([data-visual])::after { content: ''; position: absolute; left: 10px; right: 10px; top: 32px; height: 32px; background: linear-gradient(#C68B59 0 14px, transparent 14px 18px, #E8D3B9 18px); }
+[data-tema="escuro"] .aj-amostra:not([data-visual]) { background: linear-gradient(#2B1E16 0 22px, #18120E 22px); }
+[data-tema="escuro"] .aj-amostra:not([data-visual])::after { background: linear-gradient(#C68B59 0 14px, transparent 14px 18px, #3A2A20 18px); }
+.aj-amostra .arte-canto { inset: auto 0 0 auto !important; width: 195px; height: 74px; }
+.aj-amostra :is(.arte-larga, .arte-selo) { display: none; }
+.aj-amostra .so-celular { display: inline; }
+.aj-amostra:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { background: var(--arte-topo) 100% 0 / 195px 148px; image-rendering: pixelated; }
+[data-tema="escuro"] .aj-amostra:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { background-position-y: -74px; }
+.aj-cor { width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 1px var(--linha); }

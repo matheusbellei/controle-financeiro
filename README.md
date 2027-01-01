@@ -1,6 +1,6 @@
 # Controle de Finanças Pessoais
 
-App de finanças pessoais para duas pessoas, num único arquivo (`index.html`), com dados no Supabase.
+App de finanças pessoais para duas pessoas, sem etapa de montagem: a página é o `index.html`, e os temas e animações ficam em `css/`, `js/` e `temas/`. Os dados ficam no Supabase.
 
 - Lançamentos de gasto, receita e investimento, com tags, subtags e forma de pagamento
 - Crédito conta no dia 10 do mês seguinte; parcelado distribui as parcelas pelos meses
@@ -9,7 +9,9 @@ App de finanças pessoais para duas pessoas, num único arquivo (`index.html`), 
 - Dashboards (gasto por tag, mês a mês, comparativo entre anos, aportes) e visão do ano
 - Cada conta vê e edita só os próprios dados, com as próprias tags (garantido no banco)
 - Lembrete diário por notificação, com frases sobre dinheiro (configurável por pessoa)
-- Tema claro, escuro ou automático (segue o celular)
+- Claro, escuro ou automático (segue o celular)
+- Temas: Café, Azulejos, Castelo, Reino dos dragões, Biblioteca do mago, Formas e Sumi-ê, com 39 cores (Configurações › Aparência)
+- Animações completas, só as de uso ou desligadas
 - Backup em JSON e exportação em CSV
 
 ## Como colocar no ar
@@ -62,7 +64,7 @@ Nunca coloque a *secret key* nem a senha do banco no arquivo.
 ### 3. GitHub Pages
 
 1. Crie um repositório **público** no GitHub (ex.: `controle-financas`).
-2. Envie os arquivos deste projeto (no mínimo `index.html`).
+2. Envie os arquivos deste projeto (no mínimo `index.html`, `manifest.json`, `sw.js`, os `icone-*.png` e as pastas `lib/`, `css/`, `js/` e `temas/`).
 3. Em **Settings → Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)` e salve.
 4. Em 1 a 2 minutos o app fica em `https://SEU-USUARIO.github.io/controle-financas/`.
 5. No Supabase, em **Authentication → URL Configuration**, coloque esse endereço em **Site URL**.
@@ -71,7 +73,7 @@ O código fica público, mas os dados não: sem login ninguém lê nada, e cada 
 
 ### Instalar no celular ou no PC (app instalável)
 
-O app é instalável (PWA): ganha ícone e abre em janela própria. Os arquivos `manifest.json`, `sw.js` e `icone-*.png` precisam estar na mesma pasta do `index.html`.
+O app é instalável (PWA): ganha ícone e abre em janela própria. Os arquivos `manifest.json`, `sw.js` e `icone-*.png` precisam estar na mesma pasta do `index.html`. Depois de uma troca de ícone, o Android leva algum tempo para oferecer o novo; reinstalar o app resolve na hora.
 
 - **Android (Chrome):** abra o site → menu ⋮ → **Instalar app** (ou aceite o aviso que aparece).
 - **PC (Chrome ou Edge):** clique no ícone de instalar na barra de endereço → **Instalar**.
@@ -93,3 +95,7 @@ Os dados continuam no Supabase, então é preciso internet para ver e salvar lan
   - testes de interface no Chrome headless (`tests/ui`, Python + Playwright);
   - testes da função de lembrete (`tests/webpush.test.mjs`), com o Supabase e os serviços de push simulados.
 - O `index.html` é dividido em 7 seções marcadas por comentários. Só a seção 3 (Armazenamento) fala com o banco.
+- Temas: `css/temas-cores.css` (paletas) e `css/temas-estampas.css` (desenhos pequenos) são cópias da agenda-estudos; `css/temas.css` aplica tudo às telas deste app; `js/temas.js` tem a lista, os desenhos em vetor e a escolha guardada.
+- Animações: `css/movimento.css` e `js/movimento.js` (as de uso) e `js/cenas.js` (a cena do alto do Mês).
+- Mudou algo em `css/` ou `js/`? Suba `VERSAO` no `sw.js` e o `?v=` no `index.html` juntos.
+- Os testes de interface rodam com as animações desligadas. `MOV=tudo` liga; falham só os que leem a tela no meio de um movimento. `test_movimento.py` sempre roda com elas.
