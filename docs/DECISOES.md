@@ -135,7 +135,7 @@ Decisões que o Claude tomou por conta própria. Cada item traz o que acontece s
 - **Cartão "Reembolsos a receber"** fica dentro de "Saldo atual" no mês atual, e na linha de "Livre planejado" nos outros meses. Conta só as compras do mês mostrado.
 - **Apagar a compra apaga as devoluções ligadas** (cascata no banco). A tela avisa antes.
 - **Estorno antigo** (negativo sem vínculo) continua aparecendo como antes, só ao editar.
-- **Formulário (01/12):** "Minha parte" saiu do campo solto. Agora há o checkbox "Parte disso é de outra pessoa", e o campo "Quanto é seu?" só abre ao marcar. Vem com metade sugerida (acompanha o valor até você mexer), atalhos "Metade" e "Nada, é tudo dela", e o resumo "Você fica com R$ X · vão te devolver R$ Y". Marcado e vazio não salva. Desmarcar ao editar limpa a divisão.
+- **Formulário (01/12, mudado em 01/01/2027):** checkbox "Parte disso é de outra pessoa"; ao marcar, abre o campo "Quanto é dela?". Digita-se a parte da outra pessoa, não a sua (pedido do Matheus), e o banco continua guardando a sua (`minha_parte_cents` = valor − parte dela). Vem com metade sugerida; tocar no campo já seleciona a sugestão, e é só digitar por cima. Os atalhos "Metade" e "Tudo é dela" acompanham o valor, inclusive ao mexer numa parcela, até você digitar. Embaixo, "Você fica com R$ X · vão te devolver R$ Y". Marcado e vazio não salva. Desmarcar ao editar limpa a divisão.
 - **Tela "Reembolsos a receber" (01/12):** item no menu, com tudo o que falta voltar de qualquer mês (compras com minha parte menor que o total), o total e o botão "Registrar devolução" em cada uma. A linha em "Saldo atual" abre essa tela ao tocar. É só controle: não muda gasto nem saldo.
 
 - **Devolução no cartão (01/12):** "Registrar devolução" pergunta "Como voltou?": Pix/dinheiro (conta na data em que voltou) ou Estorno no cartão (cai na fatura, que vem sugerida pela regra do dia 10). Assim o estorno abate a fatura certa, como no banco.
@@ -184,7 +184,7 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **No Mês, o saldo fica na cena do alto**, com o olho ao lado. Ao rolar, a cena sobe inteira; quando ela sai, entra a barra de sempre, com o olho. Nas outras telas não há cena: quem entra nelas quer os dados logo no topo.
 - **O desenho nunca fica por baixo de texto, marca ou botão.** Em celular estreito a arte escorrega para a direita. Há teste com saldo de seis dígitos de 320 a 412 px.
 - **Cor da tag:** fica o matiz escolhido; claridade e força vêm do tema. Nos gráficos também.
-- **Orçamento nos temas:** a barra em dia usa um tom quieto e a de limite estourado, além da cor, fica listrada. *Motivo:* nos temas vermelhos, toda barra parecia estourada.
+- **Orçamento nos temas:** a barra em dia usa um tom quieto, e a de limite estourado, a cor de alerta, lisa como no Café. *Motivo:* nos temas vermelhos, toda barra parecia estourada. Até 01/01/2027 a estourada era também listrada; o Matheus não gostou. O "passou R$ X" embaixo diz o mesmo sem depender da cor.
 - **Animações sempre completas,** sem opção de diminuir ou desligar nas Configurações (escolha do Matheus). O app só fica parado se o aparelho pedir menos movimento: `data-mov`, no `<html>`, é `tudo` ou `nada`. Valem no Café também.
   - *De uso:* janela sobe do rodapé e desce por ele; a tela nova vem do lado do botão tocado, e o mês, do lado da seta; número que mudou gira só nos algarismos diferentes; barra e gráfico partem de onde estavam; lançamento salvo acende na lista, e os outros abrem ou fecham espaço; campo que aparece abre lugar; a troca de tema se abre em círculo.
   - *Da cena:* as da agenda (ver abaixo), no alto do Mês, e a linha de hoje na lista. A cena nasce quando o Mês abre e reage quando um lançamento é salvo e quando o mês muda.
@@ -206,3 +206,7 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **Versão nova com o app aberto:** ao voltar para o app, ele compara a data da publicação com a da página e recarrega sozinho, uma vez por versão, como na agenda. Com uma janela aberta ou um campo escrito e não salvo, espera a próxima volta.
 - **Abrir a janela não mexe no que está atrás:** no computador, a barra de rolagem some com a janela aberta, e o lugar dela fica guardado em `--rolagem`. Sem isso, a página andava uns 8 px para o lado.
 - **Toque igual ao da agenda:** todo botão encolhe para 97%; nos temas em pixel, afunda 2 px.
+
+## Linha de hoje e cores das tags nos temas (01/01/2027)
+- **Conteúdo antes do enfeite, na linha de hoje:** com gasto e entrada no mesmo dia, em 360 px, sobram de 0 a 18 px entre a data e os valores, e o dragão (26 px) caía em cima do "+". Agora o enfeite só aparece com pelo menos 56 px livres. Se nem a data e os valores cabem juntos, os valores descem para a linha de baixo. *Se errado:* "+R$ 20,00" parece "-R$ 20,00".
+- **Cor da tag é um quadradinho nos temas em pixel** (`--rc: 4px`, igual à agenda) e um círculo nos outros. Redonda, com o canto em degrau (`corner-shape: notch`), ela sumia inteira: sem desenho e sem toque. Vale para qualquer botão redondo novo nesses temas.

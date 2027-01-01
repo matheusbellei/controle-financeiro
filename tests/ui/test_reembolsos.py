@@ -85,71 +85,112 @@ class MinhaParteNoFormulario(UITest):
         self.detalhes()
         return self.page.inner_text(sel).replace('\xa0', ' ')
 
+    def valor(self, sel): return self.page.input_value(sel).replace('\xa0', ' ').replace('R$ ', '')
+
+    def dividir(self, total='100,00', desc='Jogo'):
+        p = self.page
+        p.click('#novo-lancamento'); p.fill('#lanc-valor', total); p.fill('#lanc-desc', desc)
+        self.mais(); p.check('#lanc-dividido')
+
+    def salvar(self):
+        self.page.click('#lanc-salvar'); self.page.wait_for_selector('#modal-fundo', state='hidden')
+
+    def gravados(self, desc='Jogo'): return [r for r in self.db('transactions') if r.get('description') == desc]
+
     def test_campo_so_aparece_ao_marcar_e_sugere_metade(self):
         p = self.page
         p.click('#novo-lancamento')
-        self.assertTrue(p.is_hidden('#campo-minha'))
+        self.assertTrue(p.is_hidden('#campo-dela'))
         p.fill('#lanc-valor', '100,00')
         self.mais(); p.check('#lanc-dividido')
-        self.assertTrue(p.is_visible('#campo-minha'))
-        self.assertEqual(p.input_value('#lanc-minha').replace('\xa0', ' '), '50,00')
-        self.assertIn('Você fica com R$ 50,00 · vão te devolver R$ 50,00', self.t('#lanc-minha-resumo'))
+        self.assertIn('Quanto é dela?', self.t('#campo-dela'))
+        self.assertEqual(self.valor('#lanc-dela'), '50,00')
+        self.assertIn('Você fica com R$ 50,00 · vão te devolver R$ 50,00', self.t('#lanc-dela-resumo'))
 
-    def test_atalho_nada_e_resumo_ao_digitar(self):
-        p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); self.mais(); p.check('#lanc-dividido')
-        p.click('[data-minha="nada"]')
-        self.assertIn('vão te devolver R$ 100,00', self.t('#lanc-minha-resumo'))
-        p.fill('#lanc-minha', '25,00')
-        self.assertIn('Você fica com R$ 25,00 · vão te devolver R$ 75,00', self.t('#lanc-minha-resumo'))
+    def test_atalho_tudo_e_resumo_ao_digitar(self):
+        self.dividir(); p = self.page
+        p.click('[data-dela="tudo"]')
+        self.assertIn('Você fica com R$ 0,00 · vão te devolver R$ 100,00', self.t('#lanc-dela-resumo'))
+        p.fill('#lanc-dela', '75,00')
+        self.assertIn('Você fica com R$ 25,00 · vão te devolver R$ 75,00', self.t('#lanc-dela-resumo'))
+        p.click('[data-dela="metade"]')
+        self.assertEqual(self.valor('#lanc-dela'), '50,00')
 
-    def test_minha_parte_entra_no_banco(self):
+    def test_digito_a_parte_dela_e_o_banco_guarda_a_minha(self):
+        self.dividir(); self.page.fill('#lanc-dela', '75,00'); self.salvar()
+        self.assertEqual([(r['amount_cents'], r['minha_parte_cents']) for r in self.gravados()], [(10000, 2500)])
+
+    def test_digitar_por_cima_da_sugestao_sem_apagar_antes(self):
+        self.dividir(); p = self.page
+        p.click('#lanc-dela'); p.wait_for_timeout(60); p.keyboard.type('7500')
+        self.assertEqual(self.valor('#lanc-dela'), '75,00')
+        p.click('#lanc-desc'); p.click('#lanc-dela'); p.wait_for_timeout(60); p.keyboard.press('End'); p.keyboard.press('Backspace')
+        self.assertEqual(self.valor('#lanc-dela'), '7,50')  # o que já foi digitado se corrige normalmente
+
+    def test_mudar_o_total_mantem_o_digitado_e_acompanha_os_atalhos(self):
+        self.dividir(); p = self.page
+        p.fill('#lanc-valor', '120,00'); self.assertEqual(self.valor('#lanc-dela'), '60,00')  # metade sugerida
+        p.fill('#lanc-dela', '30,00'); p.fill('#lanc-valor', '150,00')
+        self.assertEqual(self.valor('#lanc-dela'), '30,00')
+        self.assertIn('Você fica com R$ 120,00 · vão te devolver R$ 30,00', self.t('#lanc-dela-resumo'))
+        p.click('[data-dela="tudo"]'); p.fill('#lanc-valor', '200,00')
+        self.assertEqual(self.valor('#lanc-dela'), '200,00')
+
+    def test_mexer_numa_parcela_leva_junto_a_parte_dela_e_a_extraordinaria(self):
         p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Minecraft')
-        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
-        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        rows = [r for r in self.db('transactions') if r.get('description') == 'Minecraft']
-        self.assertEqual((rows[0]['amount_cents'], rows[0]['minha_parte_cents']), (10000, 2500))
+        p.click('#novo-lancamento'); p.click('[data-pag="credito"]'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Jogo')
+        p.select_option('#lanc-parcelas', '2'); self.mais(); p.check('#lanc-extra'); p.check('#lanc-dividido'); p.click('[data-dela="tudo"]')
+        p.fill('.parc-valor >> nth=0', '60,00')
+        self.assertEqual([self.valor(x) for x in ('#lanc-valor', '#lanc-dela', '#lanc-extra-valor')], ['110,00'] * 3)
+        self.assertIn('vão te devolver R$ 110,00', self.t('#lanc-dela-resumo'))
+        self.salvar()
+        self.assertEqual([(r['amount_cents'], r['minha_parte_cents'], r.get('extraordinario_cents')) for r in self.gravados()], [(6000, 0, None), (5000, 0, None)])
 
     def test_desmarcado_nao_grava_minha_parte(self):
         p = self.page
         p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Sozinho')
-        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        rows = [r for r in self.db('transactions') if r.get('description') == 'Sozinho']
-        self.assertIsNone(rows[0].get('minha_parte_cents'))
+        self.salvar()
+        self.assertIsNone(self.gravados('Sozinho')[0].get('minha_parte_cents'))
 
-    def test_minha_parte_nao_pode_passar_do_valor(self):
-        p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
-        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '150,00'); p.click('#lanc-salvar')
+    def test_parte_dela_nao_pode_passar_do_valor(self):
+        self.dividir(); p = self.page
+        p.fill('#lanc-dela', '150,00')
+        self.assertIn('A parte dela não pode passar do valor', self.t('#lanc-dela-resumo'))
+        p.click('#lanc-salvar')
         self.assertIn('entre R$ 0,00 e o valor', self.t('#lanc-erro'))
 
     def test_marcado_e_vazio_pede_o_valor(self):
-        p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'X')
-        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', ''); p.click('#lanc-salvar')
-        self.assertIn('Informe quanto é seu', self.t('#lanc-erro'))
+        self.dividir(); p = self.page
+        p.fill('#lanc-dela', ''); p.click('#lanc-salvar')
+        self.assertIn('Informe quanto é dela', self.t('#lanc-erro'))
 
     def test_parcelado_divide_minha_parte_entre_as_parcelas(self):
         p = self.page
         p.click('#novo-lancamento'); p.click('[data-pag="credito"]')
         p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Mouse')
-        p.select_option('#lanc-parcelas', '2'); self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '25,00')
-        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        rows = [r for r in self.db('transactions') if r.get('description') == 'Mouse']
-        self.assertEqual(sorted(r['minha_parte_cents'] for r in rows), [1250, 1250])
+        p.select_option('#lanc-parcelas', '2'); self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-dela', '75,00')
+        self.salvar()
+        self.assertEqual(sorted(r['minha_parte_cents'] for r in self.gravados('Mouse')), [1250, 1250])
 
     def test_editar_compra_dividida_abre_marcado_e_desmarcar_limpa(self):
-        p = self.page
-        p.click('#novo-lancamento'); p.fill('#lanc-valor', '100,00'); p.fill('#lanc-desc', 'Jogo')
-        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '30,00')
-        p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        p.click('.item:has(.desc:text-is("Jogo")) .editar')
+        self.dividir(); p = self.page
+        p.fill('#lanc-dela', '70,00'); self.salvar()
+        abrir = lambda: p.click('.item:has(.desc:text-is("Jogo")) .editar')
+        abrir()
         self.assertTrue(p.is_checked('#lanc-dividido'))
-        self.assertEqual(p.input_value('#lanc-minha').replace('\xa0', ' '), '30,00')
-        p.uncheck('#lanc-dividido'); p.click('#lanc-salvar'); p.wait_for_selector('#modal-fundo', state='hidden')
-        rows = [r for r in self.db('transactions') if r.get('description') == 'Jogo']
-        self.assertIsNone(rows[0].get('minha_parte_cents'))
+        self.assertEqual(self.valor('#lanc-dela'), '70,00')
+        self.salvar()
+        self.assertEqual(self.gravados()[0]['minha_parte_cents'], 3000)  # abrir e salvar não muda nada
+        abrir(); p.uncheck('#lanc-dividido'); self.salvar()
+        self.assertIsNone(self.gravados()[0].get('minha_parte_cents'))
+
+    def test_compra_toda_dela_continua_toda_dela_ao_corrigir_o_total(self):
+        self.dividir(); p = self.page
+        p.click('[data-dela="tudo"]'); self.salvar()
+        p.click('.item:has(.desc:text-is("Jogo")) .editar')
+        self.assertEqual(self.valor('#lanc-dela'), '100,00')
+        p.fill('#lanc-valor', '120,00'); self.salvar()
+        self.assertEqual([(r['amount_cents'], r['minha_parte_cents']) for r in self.gravados()], [(12000, 0)])
 
     def test_estorno_antigo_nao_aparece_para_lancamento_novo(self):
         self.page.click('#novo-lancamento')

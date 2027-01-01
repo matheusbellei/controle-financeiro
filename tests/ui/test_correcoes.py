@@ -83,7 +83,7 @@ class Correcoes(Base):
 
     def test_dividir_todas_as_parcelas_grava(self):
         self.preparar(self.parcelas()); p = self.page; p.click('.item .editar'); p.select_option('#lanc-escopo', 'todas')
-        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-minha', '40'); p.click('#lanc-salvar'); self.fechou()
+        self.mais(); p.check('#lanc-dividido'); p.fill('#lanc-dela', '60'); p.click('#lanc-salvar'); self.fechou()
         self.assertEqual([self.linha(x)['minha_parte_cents'] for x in ('p1', 'p2')], [4000, 4000])
 
     # ---- excluir e desfazer ----
