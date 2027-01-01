@@ -28,7 +28,7 @@ class UITest(unittest.TestCase):
         cls.browser.close(); cls.pw.stop(); cls.httpd.shutdown(); cls.httpd.server_close()
 
     def setUp(self):
-        self.ctx = self.browser.new_context(viewport={'width': 390, 'height': 844}, locale='pt-BR', timezone_id='America/Sao_Paulo')
+        self.ctx = self.browser.new_context(viewport={'width': 390, 'height': 844}, locale='pt-BR', timezone_id='America/Sao_Paulo', reduced_motion='no-preference' if self.MOV == 'tudo' else 'reduce')
         self.errors = []
         self.ctx.set_default_timeout(4000)
         self.page = self.ctx.new_page()
@@ -45,7 +45,6 @@ class UITest(unittest.TestCase):
           const D = Date; class FakeDate extends D {{ constructor(...a) {{ super(...(a.length ? a : [T])); }} static now() {{ return T; }} }};
           globalThis.Date = FakeDate; }})();""")
         self.page.add_init_script(MEM)
-        self.page.add_init_script(f"localStorage.getItem('financas-animacoes') || localStorage.setItem('financas-animacoes', '{self.MOV}');")
 
     def tearDown(self):
         self.ctx.close()

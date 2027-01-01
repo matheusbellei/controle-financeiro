@@ -246,8 +246,6 @@ function prepararVisual(v) {
   cena.src = `temas/${v.tema}-${v.cor}-${window.innerWidth > 390 ? 'larga' : 'topo'}.png`;
   return [...letras, cena.decode()];
 }
-// Quanto o app se mexe: "tudo", "uso" ou "nada". Sem escolha, quem pede menos movimento no aparelho começa em "nada".
-function escolherMov(nivel) { guardar('financas-animacoes', nivel); raiz.dataset.mov = nivel; }
 function escolherVisual(escolha) {
   const v = conferirVisual(escolha);
   visualSemGuardar = v;

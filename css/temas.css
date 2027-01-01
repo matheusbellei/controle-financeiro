@@ -23,7 +23,8 @@
 
 /* ===== Letras e cantos de cada tema (os mesmos da agenda) =====
    --fonte: textos, campos e botões. --fonte-titulo: títulos e valores grandes. As duas vêm dos links do Google Fonts no index.html. */
-:root[data-visual] { --altura-topo: 148px; --cab: 64px; --peso-titulo: 400; --t-barra: 20px; --t-titulo: 19px; --t-grande: 25px; --t-valor: 30px; }
+/* --coluna é onde o conteúdo começa. Em %, e não em vw: no Windows, a barra de rolagem não pode entrar na conta. */
+:root[data-visual] { --coluna: max(16px, 50% - 474px); --altura-topo: 148px; --cab: 64px; --peso-titulo: 400; --t-barra: 20px; --t-titulo: 19px; --t-grande: 25px; --t-valor: 30px; }
 :root[data-visual="azulejo"] { --fonte: 'Nunito', system-ui, sans-serif; --altura-letra: .505; --altura-topo: 160px; }
 :root[data-visual="azulejo"][data-desenho="petala"] { --fonte-titulo: 'Young Serif', Georgia, serif; --r8: 9px 3px; --r10: 12px 4px; --r12: 14px 4px; --r14: 16px 4px; --r16: 26px 6px; --rp: 14px 5px; --raio: 20px 5px; --rfolha: 28px 6px 0 0; }
 :root[data-visual="azulejo"][data-desenho="estrela"] { --fonte-titulo: 'El Messiri', Georgia, serif; --peso-titulo: 600; --r8: 9px 9px 3px 3px; --r10: 12px 12px 4px 4px; --r12: 14px 14px 4px 4px; --r14: 16px 16px 4px 4px; --r16: 28px 28px 6px 6px; --rp: 14px 14px 5px 5px; --raio: 22px 22px 5px 5px; --rfolha: 32px 32px 0 0; }
@@ -33,6 +34,10 @@
 :root[data-visual="sumi"] { --fonte: 'Zen Kaku Gothic New', system-ui, sans-serif; --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
 :root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 28px; --t-titulo: 28px; --t-grande: 28px; --t-valor: 34px; --altura-letra: .546;
   --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --rb: 0px; --raio: 6px; --rfolha: 8px 8px 0 0; }
+/* A letra de pixel só sai nítida quando cada ponto dela cai num número inteiro de pontos da tela. No computador: 37,33 px com zoom de 100%,
+   56 px com zoom de 67% (o que o Matheus usa). Os títulos, de 28 px, já caem certo no de 67%. */
+@media (min-width: 701px) { :root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --t-valor: 37.33px; } }
+@media (min-width: 701px) and (max-resolution: .75dppx) { :root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --t-valor: 56px; } }
 :root[data-visual="castelo"] { --fonte: 'Grenze', Georgia, serif; --letreiro: 'Grenze Gotisch', Georgia, serif; --t-barra: 30px; }
 :root[data-visual="reino"] { --fonte: 'Alegreya Sans', system-ui, sans-serif; }
 :root[data-visual="biblioteca"] { --fonte: 'Bitter', Georgia, serif; }
@@ -51,7 +56,7 @@
 [data-visual] ::selection { background: rgba(var(--caramelo-rgb), .3); }
 [data-visual] .btn { border-color: var(--linha); }
 [data-visual] .btn-principal { border-color: transparent; }
-[data-visual] #cabecalho .btn-icone:hover { background: var(--barra-realce); }
+@media (hover: hover) { [data-visual] #cabecalho .btn-icone:hover { background: var(--barra-realce); } }
 [data-visual] #modal-fundo::before { background: rgba(var(--sombra-rgb), .5); }
 /* A caixinha de marcar sai do cinza do sistema e ganha o canto do tema. */
 [data-visual] input[type="checkbox"] { appearance: none; display: inline-grid; place-content: center; box-sizing: border-box; padding: 0; border: 1.5px solid var(--borda-campo); border-radius: var(--r8); background: var(--espuma); cursor: pointer; }
@@ -69,7 +74,7 @@
 [data-visual="biblioteca"] #cabecalho::after { height: 6px; background: linear-gradient(var(--corda) 0 2px, var(--barra-realce) 2px 4px, color-mix(in srgb, var(--barra) 60%, #000) 4px); }
 [data-visual="formas"] #cabecalho::after { height: 10px; background: radial-gradient(circle at 50% 0, var(--barra) 9px, transparent 9.6px) 0 0 / 24px 10px; }
 [data-visual="sumi"] #cabecalho::after { height: 7px; margin: 0 12px; background: var(--tinta); opacity: .8; clip-path: polygon(0 45%, 6% 12%, 22% 26%, 41% 8%, 63% 22%, 84% 10%, 100% 38%, 91% 52%, 70% 62%, 48% 54%, 27% 78%, 9% 66%); }
-[data-visual] #cabecalho { min-height: calc(var(--cab) + env(safe-area-inset-top)); }
+[data-visual] #cabecalho { min-height: calc(var(--cab) + env(safe-area-inset-top)); padding-inline: var(--coluna); } /* no computador, o título fica em cima do conteúdo, e não na ponta da tela */
 @media (max-width: 380px) { [data-visual] #cabecalho-usuario { display: none; } } /* celular estreito: o título do tema é maior e precisa do lugar */
 [data-visual] main { padding-top: 26px; }
 [data-visual="azulejo"] main { padding-top: 40px; }
@@ -87,11 +92,11 @@
 .com-cena main { padding-top: 14px; }
 /* Com a cena à vista, o título é parte dela e rola junto. Quando ela sai, entra a barra do cabeçalho (js em ligarCasca). */
 .com-cena:not(.rolou) #cabecalho { visibility: hidden; }
-#heroi-titulo { position: absolute; z-index: 1; left: 16px; top: calc(16px + env(safe-area-inset-top)); margin: 0; }
+#heroi-titulo { position: absolute; z-index: 1; left: var(--coluna); top: calc(16px + env(safe-area-inset-top)); margin: 0; }
 :root[data-visual]:not([data-visual="azulejo"]):has(:is(.com-cena:not(.rolou), #tela-login:not([hidden]))) { --barra-do-celular: var(--heroi, var(--creme)); }
 
 /* A placa com o saldo. */
-.heroi-placa { position: absolute; left: max(16px, calc(50% - 474px)); bottom: 42px; display: grid; grid-template-columns: auto 1fr; align-content: center; }
+.heroi-placa { position: absolute; left: var(--coluna); bottom: 42px; display: grid; grid-template-columns: auto 1fr; align-content: center; }
 .heroi-placa:has(> #heroi-saldo:empty) { visibility: hidden; }
 #heroi-saldo { display: contents; }
 .heroi-placa .rotulo { font-size: 14px; line-height: 20px; white-space: nowrap; }
@@ -100,26 +105,41 @@
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa #olho { justify-self: end; }
 .heroi-placa #olho:hover { background: none; }
 [data-visual="azulejo"] .heroi-arte { height: 96px; }
-[data-visual="azulejo"] #heroi::before { content: ''; position: absolute; inset: 0 0 96px; background: var(--barra); }
-[data-visual="azulejo"] #heroi .heroi-placa { left: 0; bottom: 0; height: 96px; min-width: 196px; box-sizing: border-box; padding: 0 28px 10px max(16px, calc(50vw - 474px)); background: var(--barra); color: var(--barra-texto); }
+[data-visual="azulejo"] #heroi::before { content: ''; position: absolute; z-index: 1; inset: 0 0 95px; background: var(--barra); } /* entra 1 px na placa e por cima dos azulejos: com zoom, aparecia um fio claro na emenda */
+[data-visual="azulejo"] #heroi .heroi-placa { left: 0; bottom: 0; height: 96px; min-width: 196px; box-sizing: border-box; padding: 0 28px 10px var(--coluna); background: var(--barra); color: var(--barra-texto); }
 [data-desenho="petala"] .heroi-placa { border-radius: 0 0 48px 0; }
 [data-desenho="estrela"] .heroi-placa { border-radius: 0 40px 40px 0; }
 [data-desenho="escama"] .heroi-placa { mask: radial-gradient(circle at 0 50%, #000 12px, transparent 12.5px) calc(100% + 12px) 0 / 24px 24px repeat-y, linear-gradient(#000 0 0) 0 0 / calc(100% - 12px) 100% no-repeat; }
 [data-desenho="ladrilho"] .heroi-placa { padding-right: 56px !important; clip-path: polygon(0 0, 100% 0, 100% 24px, calc(100% - 24px) 24px, calc(100% - 24px) 48px, calc(100% - 48px) 48px, calc(100% - 48px) 100%, 0 100%); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background: var(--arte-topo) 100% 0 / 390px 296px; image-rendering: pixelated; }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"])[data-tema="escuro"] .heroi-arte { background-position-y: -148px; }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: max(12px, calc(50% - 474px)); bottom: -14px; min-width: 148px; box-sizing: border-box; padding: 6px 16px 9px 14px; border-radius: 4px; background: var(--placa); color: var(--placa-texto); box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .25); }
+:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-placa { left: max(12px, 50% - 474px); bottom: -14px; min-width: 148px; box-sizing: border-box; padding: 6px 16px 9px 14px; border-radius: 4px; background: var(--placa); color: var(--placa-texto); box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .25); }
 [data-visual] .heroi-placa .negativo { color: inherit; }
-/* Mais largo que o desenho do celular: a cena vira panorama. Nos celulares largos, ela começa no trecho com o portão, o dragão ou a coruja. */
+/* Mais largo que o desenho do celular: a cena vira panorama, presa à coluna do conteúdo. Assim o portão, o dragão e a coruja ficam
+   sempre perto do saldo, e o título sempre no céu, em qualquer monitor e com qualquer zoom. */
 @media (min-width: 391px) {
-  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background-image: var(--arte-larga); background-size: 1920px 296px; background-position-x: right; }
-}
-@media (min-width: 391px) and (max-width: 700px) {
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background-image: var(--arte-larga); background-size: 1920px 296px; }
   [data-visual="castelo"] .heroi-arte { background-position-x: calc(50vw - 890px); }
   [data-visual="reino"] .heroi-arte { background-position-x: calc(50vw - 1244px); }
   [data-visual="biblioteca"] .heroi-arte { background-position-x: calc(50vw - 1400px); }
 }
-@media (min-width: 701px) { .so-celular { display: none; } [data-visual="formas"] .heroi-arte .arte-canto { right: 24px; } [data-visual="sumi"] .heroi-arte .arte-canto { right: 0; } }
+@media (min-width: 701px) {
+  [data-visual="castelo"] { --panorama: max(-494px, 50vw - 984px); }
+  [data-visual="reino"] { --panorama: max(-834px, 50vw - 1324px); }
+  [data-visual="biblioteca"] { --panorama: max(-984px, 50vw - 1474px); }
+  :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte { background-position-x: var(--panorama); }
+  /* Janela mais larga que o panorama (1920 px): no Castelo ele se repete; no Reino e na Biblioteca, os vizinhos entram espelhados, para não
+     cortar montanha ou livro. O canvas da cena viva (js/cenas.js) repete o mesmo arranjo. */
+  :is([data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte::before, :is([data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte::after { content: ''; position: absolute; top: 0; width: 1920px; height: 148px; background: inherit; background-position-x: 0; transform: scaleX(-1); }
+  :is([data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte::before { left: calc(var(--panorama) - 1920px); }
+  :is([data-visual="reino"], [data-visual="biblioteca"]) .heroi-arte::after { left: calc(var(--panorama) + 1920px); }
+  .heroi-arte:has(> .cena-viva)::before, .heroi-arte:has(> .cena-viva)::after { content: none !important; }
+  .so-celular { display: none; }
+  [data-visual="formas"] .heroi-arte .arte-canto { right: max(24px, 50% - 474px); }
+  [data-visual="sumi"] .heroi-arte .arte-canto { right: 0; }
+  /* As montanhas começam a 26/120 da largura do desenho: ele é empurrado até esse ponto cair depois do saldo. */
+  [data-visual="sumi"] .heroi-arte .arte-larga { --empurra: max(0px, (var(--coluna) + 226px - 21.67%) / .7833); left: var(--empurra); width: calc(100% - var(--empurra)); }
+}
 @media (max-width: 700px) { .arte-larga { display: none; } }
 
 /* Entrada */

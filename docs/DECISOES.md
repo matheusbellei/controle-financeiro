@@ -185,14 +185,24 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **O desenho nunca fica por baixo de texto, marca ou botão.** Em celular estreito a arte escorrega para a direita. Há teste com saldo de seis dígitos de 320 a 412 px.
 - **Cor da tag:** fica o matiz escolhido; claridade e força vêm do tema. Nos gráficos também.
 - **Orçamento nos temas:** a barra em dia usa um tom quieto e a de limite estourado, além da cor, fica listrada. *Motivo:* nos temas vermelhos, toda barra parecia estourada.
-- **Animações em três níveis** (`financas-animacoes`): Completas, Só as de uso e Desligadas. Sem escolha, começa em Completas, ou em Desligadas se o aparelho pedir menos movimento. Valem no Café também.
+- **Animações sempre completas,** sem opção de diminuir ou desligar nas Configurações (escolha do Matheus). O app só fica parado se o aparelho pedir menos movimento: `data-mov`, no `<html>`, é `tudo` ou `nada`. Valem no Café também.
   - *De uso:* janela sobe do rodapé e desce por ele; a tela nova vem do lado do botão tocado, e o mês, do lado da seta; número que mudou gira só nos algarismos diferentes; barra e gráfico partem de onde estavam; lançamento salvo acende na lista, e os outros abrem ou fecham espaço; campo que aparece abre lugar; a troca de tema se abre em círculo.
   - *Da cena:* as da agenda (ver abaixo), no alto do Mês, e a linha de hoje na lista. A cena nasce quando o Mês abre e reage quando um lançamento é salvo e quando o mês muda.
   - Regras: resposta ao toque em até 0,3 s; janela, 0,4 s; número, barra, gráfico e troca de tema, até 0,65 s. Nada impede o toque nem atrasa a gravação; digitar e filtrar não animam nada.
 - **Mesma cena e mesma regra de movimento da agenda** (pedido do Matheus, que comparou as duas lado a lado e escolheu a da agenda para os dois apps). Em pixel, `js/cenas.js` mostra uma tira de quadros por cima do desenho parado, 8 por segundo (`temas/<tema>-<cor>-<topo|larga>-<dia|noite>.webp`): os 24 primeiros são a volta contínua, e os outros, o acontecimento (o dragão cospe fogo, o cavaleiro sai do portão, o livro voa). Em vetor, as peças de azulejo viram, o sol se põe e nasce, e as pétalas caem. Para mudar uma cena, mude na agenda e copie. *Se errado:* os dois apps voltam a ficar diferentes.
   - Para quando sai da vista, com o app em segundo plano ou após 1 minuto sem toque (`data-descanso`, que também para a linha de hoje).
   - Da agenda não vieram as pecinhas que estouram ao cumprir um bloco: aqui o que se salva quase sempre é gasto, e gasto não se comemora.
-  - O que foi daqui para lá: os três níveis, o descanso, a troca de tema em círculo, o número que gira e o item recém-criado que nasce aceso.
-- **Troca de tema:** tocando em vários temas depressa, vale o último, e a abertura em círculo não segura os toques.
+  - O que foi daqui para lá: o descanso, a troca de tema em círculo, o número que gira e o item recém-criado que nasce aceso.
+- **Troca de tema:** tocando em vários temas depressa, vale o último. O toque dado enquanto o círculo se abre vai para o botão que está embaixo: o Chrome o entrega à página, mesmo com `pointer-events: none`, e ele se perdia. Quem já saiu das Configurações quando o tema chega vê a tela em que está se refazer.
 - **Versão nos endereços:** `css/` e `js/` levam `?v=N`, igual ao número do cache no `sw.js`; um teste confere. *Se errado:* o app instalado abre a página nova com o estilo antigo.
 - **Ícone neutro**, em grafite e branco, par do da agenda, com nome de arquivo novo (o Chrome só troca o ícone instalado quando o endereço muda). O desenho continua sendo a moeda com R$.
+
+## Computador com zoom de 67% e cena sem tropeço (01/01/2027)
+- **No computador, o topo começa na coluna do conteúdo:** título, saldo e cena usam `--coluna`, em % e não em `vw`, para a barra de rolagem do Windows não entrar na conta. O panorama é preso a ela (`--panorama`): o portão, o dragão e a coruja ficam perto do saldo, e o título, no céu, em qualquer monitor. *Motivo:* o Matheus usa o navegador com zoom de 67%, e aí a janela passa de 2.800 px: o título ficava na ponta da tela, em cima de uma torre, e as montanhas do Sumi-ê, atrás do saldo.
+- **Janela mais larga que a cena (1.920 px):** no Reino e na Biblioteca, os vizinhos do panorama entram espelhados, no desenho parado e no canvas; repetidos, cortavam montanhas e livros ao meio. No Castelo ele se repete igual: a muralha já emenda, e espelhado as bandeiras virariam para o outro lado.
+- **Letra de pixel nítida:** cada ponto dela precisa cair num número inteiro de pontos da tela. Por isso o valor tem 37,33 px no computador e 56 px com zoom de 67%; os títulos já tinham 28 px.
+- **A cena se refaz quando a largura muda**, mesmo com a pessoa em outra tela. Escondida, a arte mede zero, e o canvas ficava com 2 px: a cena congelava até recarregar o app.
+- **Mudar o mês troca só as folhas e flores.** O sol, o vento e a onda dos azulejos seguem de onde estão. *Se errado:* o sol pula de volta no meio do pôr do sol.
+- **Versão nova com o app aberto:** ao voltar para o app, ele compara a data da publicação com a da página e recarrega sozinho, uma vez por versão, como na agenda. Com uma janela aberta ou um campo escrito e não salvo, espera a próxima volta.
+- **Abrir a janela não mexe no que está atrás:** no computador, a barra de rolagem some com a janela aberta, e o lugar dela fica guardado em `--rolagem`. Sem isso, a página andava uns 8 px para o lado.
+- **Toque igual ao da agenda:** todo botão encolhe para 97%; nos temas em pixel, afunda 2 px.

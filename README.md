@@ -79,7 +79,7 @@ O app é instalável (PWA): ganha ícone e abre em janela própria. Os arquivos 
 - **PC (Chrome ou Edge):** clique no ícone de instalar na barra de endereço → **Instalar**.
 - **iPhone (Safari):** Compartilhar → **Adicionar à Tela de Início**.
 
-Os dados continuam no Supabase, então é preciso internet para ver e salvar lançamentos. Ao publicar uma versão nova, o app instalado se atualiza na próxima vez que abrir (às vezes é preciso fechar e abrir de novo). Para refazer os ícones: `python3 ferramentas/gerar-icones.py`.
+Os dados continuam no Supabase, então é preciso internet para ver e salvar lançamentos. Ao publicar uma versão nova, o app se atualiza sozinho ao abrir ou ao voltar para ele; com uma janela aberta ou um campo por salvar, espera a próxima volta. Para refazer os ícones: `python3 ferramentas/gerar-icones.py`.
 
 ### 4. Teste rápido
 

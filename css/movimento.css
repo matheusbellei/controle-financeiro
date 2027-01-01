@@ -1,5 +1,4 @@
-/* Movimentos do app. O <html> diz quanto: data-mov="tudo" (uso e cena), "uso" (só o que ajuda a usar) ou "nada".
-   Quem pede menos movimento no aparelho começa em "nada"; a escolha fica em Configurações › Aparência.
+/* Movimentos do app. O <html> diz se ele se mexe: data-mov="tudo" ou, se o aparelho pede menos movimento, "nada". Não há opção nas Configurações.
    Regras: resposta ao toque em até 0,3 s, janela em 0,4 s; só transform e opacity (altura, só ao abrir um campo); nada impede o toque.
    O que depende do que mudou (número que rola, lista que se reorganiza) está em js/movimento.js. */
 :root { --sai: cubic-bezier(.23, 1, .32, 1); --vai: cubic-bezier(.77, 0, .175, 1); --folha-sobe: cubic-bezier(.32, .72, 0, 1); interpolate-size: allow-keywords; }
@@ -9,8 +8,7 @@
 /* ===== Toque: tudo o que se aperta responde na hora ===== */
 :is(.btn, .chip, .btn-icone, .sel-btn, .data-btn, .linha-link, .mes-ano, #barra-nav button, .aj-temas button, .aj-desenhos button, .aj-cores button, .cal button, .icones button, .paleta button) {
   transition: transform .14s var(--sai), background-color .16s ease, color .16s ease, border-color .16s ease, box-shadow .14s ease, opacity .16s ease; }
-:is(.btn, .chip, .sel-btn, .data-btn, .linha-link, .mes-ano, .aj-temas button):active { transform: scale(.97); }
-:is(.btn-icone, .cal button, .icones button, .paleta button, .aj-desenhos button, .aj-cores button, #barra-nav button):active { transform: scale(.92); }
+:is(.btn, .chip, .btn-icone, .sel-btn, .data-btn, .linha-link, .mes-ano, .aj-temas button, .aj-desenhos button, .aj-cores button, .cal button, .icones button, .paleta button):active, #barra-nav button:active { transform: scale(.97); }
 .item-abrir { transition: background-color .16s ease; }
 .item-abrir:active { background: color-mix(in srgb, var(--latte) 60%, transparent); transition-duration: 0s; }
 /* Em pixel, o botão afunda como tecla. */
@@ -81,7 +79,6 @@ details[open]::details-content { height: auto; opacity: 1; }
 .rola { display: inline-block; position: relative; clip-path: inset(0 -1px); }
 .rola > :last-child { position: absolute; left: 0; top: 0; }
 /* Troca de tema: o novo se abre a partir do botão tocado (js/movimento.js). */
-::view-transition { pointer-events: none; } /* não segura os toques */
 ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 /* ===== Cena do topo (js/cenas.js): as da agenda-estudos, com as mesmas medidas e tempos. Só em "tudo" =====

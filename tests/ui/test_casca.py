@@ -42,3 +42,29 @@ class Casca(UITest):
     def test_service_worker_desligado_nos_testes(self):
         self.login()
         self.assertEqual(self.page.evaluate('navigator.serviceWorker.getRegistrations().then((r) => r.length)'), 0)
+
+    def test_versao_nova_recarrega_ao_voltar_mas_nunca_com_algo_por_salvar(self):
+        self.login()
+        p = self.page
+        nova = {'last-modified': 'Fri, 01 Jan 2100 10:00:00 GMT'}
+        p.route('**/', lambda r: r.fulfill(status=200, headers=nova, body='') if r.request.method == 'HEAD' else r.fallback())
+        voltar = lambda: p.evaluate("window.marca = 1; window.dispatchEvent(new Event('focus'))")
+        ficou = lambda: p.wait_for_timeout(250) or p.evaluate('window.marca') == 1
+        p.click('#novo-lancamento'); voltar(); self.assertTrue(ficou(), 'recarregou com a janela aberta')
+        p.click('#lanc-cancelar')
+        self.go('config')
+        p.locator('#config-nome').press_sequentially('x'); voltar(); self.assertTrue(ficou(), 'recarregou com um nome digitado e não salvo')
+        self.go('mes')
+        with p.expect_navigation(): voltar()
+        self.pronto()
+        self.assertTrue(p.is_visible('#tela-mes'))
+        voltar(); self.assertTrue(ficou(), 'recarregou duas vezes pela mesma versão')
+
+    def test_abrir_a_janela_no_computador_nao_anda_a_pagina(self):
+        self.login()
+        p = self.page
+        # O Chrome do teste esconde a barra de rolagem; aqui a janela diz que ela tem 15 px.
+        p.evaluate("Object.defineProperty(window, 'innerWidth', { value: document.documentElement.clientWidth + 15 })")
+        folga = lambda: p.evaluate("[getComputedStyle(document.body).paddingRight, getComputedStyle(document.querySelector('#barra-nav')).right]")
+        p.click('#novo-lancamento'); self.assertEqual(folga(), ['15px', '15px'])
+        p.click('#lanc-cancelar'); self.assertEqual(folga(), ['0px', '0px'])
