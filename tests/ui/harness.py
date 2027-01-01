@@ -1,5 +1,5 @@
 """Abre o index.html num Chrome headless com Supabase/Chart.js simulados e banco em memória."""
-import functools, http.server, pathlib, threading, unittest
+import functools, http.server, os, pathlib, threading, unittest
 from playwright.sync_api import sync_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -10,6 +10,7 @@ SUPA_STUB = "window.supabase = { createClient() { return {}; } };"
 
 class UITest(unittest.TestCase):
     TODAY = '2026-11-02'
+    MOV = os.environ.get('MOV', 'nada')  # animações desligadas: o teste confere o resultado, não o caminho (MOV=tudo roda com elas)
 
     @classmethod
     def setUpClass(cls):
@@ -44,6 +45,7 @@ class UITest(unittest.TestCase):
           const D = Date; class FakeDate extends D {{ constructor(...a) {{ super(...(a.length ? a : [T])); }} static now() {{ return T; }} }};
           globalThis.Date = FakeDate; }})();""")
         self.page.add_init_script(MEM)
+        self.page.add_init_script(f"localStorage.getItem('financas-animacoes') || localStorage.setItem('financas-animacoes', '{self.MOV}');")
 
     def tearDown(self):
         self.ctx.close()

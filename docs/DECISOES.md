@@ -176,3 +176,19 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **Lembrete:** o aparelho é de quem tocou em "Receber". Outra conta que entrar nele precisa tocar também. Um aparelho com problema não segura os seguintes (limite de 10 segundos por envio).
 - **Banco (migração 012):** o fuso é só o de São Paulo e o endereço de notificação só pode ser de Google, Apple, Mozilla ou Microsoft. *Se errado:* um navegador com outro serviço não consegue ativar o lembrete.
 - **Repositório público:** sem nomes completos nem e-mails nos testes; o `.gitignore` barra backups, CSV e chaves.
+
+## Temas e animações (01/01/2027)
+- **Mesmos temas da agenda:** Azulejos (4 desenhos, 12 cores), Castelo, Reino dos dragões, Biblioteca do mago, Formas e Sumi-ê, em claro e escuro. O Café continua igual e é o padrão. A escolha fica em Configurações › Aparência e vale só no aparelho (`financas-visual`). Sem mudança no banco.
+- **Cópias da agenda:** `css/temas-cores.css`, `css/temas-estampas.css` e `temas/` são as da agenda-estudos. Para mudar uma cor ou um desenho, mude lá e copie. O que é deste app está em `css/temas.css`. *Se errado:* os dois apps ficam diferentes.
+- **Chaves com prefixo `financas-`:** os apps do mesmo endereço dividem o armazenamento do navegador. Só `tema` (claro, escuro ou automático) já existia sem prefixo e ficou assim.
+- **No Mês, o saldo fica na cena do alto**, com o olho ao lado. Ao rolar, a cena sobe inteira; quando ela sai, entra a barra de sempre, com o olho. Nas outras telas não há cena: quem entra nelas quer os dados logo no topo.
+- **O desenho nunca fica por baixo de texto, marca ou botão.** Em celular estreito a arte escorrega para a direita. Há teste com saldo de seis dígitos de 320 a 412 px.
+- **Cor da tag:** fica o matiz escolhido; claridade e força vêm do tema. Nos gráficos também.
+- **Orçamento nos temas:** a barra em dia usa um tom quieto e a de limite estourado, além da cor, fica listrada. *Motivo:* nos temas vermelhos, toda barra parecia estourada.
+- **Animações em três níveis** (`financas-animacoes`): Completas, Só as de uso e Desligadas. Sem escolha, começa em Completas, ou em Desligadas se o aparelho pedir menos movimento. Valem no Café também.
+  - *De uso:* janela sobe do rodapé e desce por ele; a tela nova vem do lado do botão tocado, e o mês, do lado da seta; número que mudou gira só nos algarismos diferentes; barra e gráfico partem de onde estavam; lançamento salvo acende na lista, e os outros abrem ou fecham espaço; campo que aparece abre lugar; a troca de tema se abre em círculo.
+  - *Da cena:* bandeiras, tochas, nuvens, pássaros, estrelas, dragão, velas, orbe, coruja, azulejos, folhas e pétalas. Ela reage quando um lançamento é salvo e quando o mês muda.
+  - Regras: resposta ao toque em até 0,3 s; janela, 0,4 s; número, barra, gráfico e troca de tema, até 0,65 s. Nada impede o toque nem atrasa a gravação; digitar e filtrar não animam nada.
+- **A cena não usa imagem nova:** `js/cenas.js` recorta bandeira, chama, asa etc. da própria cena, já na cor do tema, e redesenha 9 vezes por segundo. Para quando sai da vista, com o app em segundo plano ou após 1 minuto sem toque. As medidas são das mesmas cenas da agenda: para levar até lá, falta só ligar o arquivo às telas dela.
+- **Versão nos endereços:** `css/` e `js/` levam `?v=N`, igual ao número do cache no `sw.js`; um teste confere. *Se errado:* o app instalado abre a página nova com o estilo antigo.
+- **Ícone neutro**, em grafite e branco, par do da agenda, com nome de arquivo novo (o Chrome só troca o ícone instalado quando o endereço muda). O desenho continua sendo a moeda com R$.
