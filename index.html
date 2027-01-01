@@ -8,10 +8,10 @@
 <script>
   // Aparência e animações antes de desenhar a página (evita piscar). Quem troca depois são js/temas.js e js/movimento.js.
   (function () {
-    var r = document.documentElement, t = 'auto', v = null, barra = '', mov = '';
+    var r = document.documentElement, t = 'auto', v = null, barra = '';
     try {
       t = localStorage.getItem('tema') || 'auto'; v = JSON.parse(localStorage.getItem('financas-visual') || 'null');
-      barra = localStorage.getItem('financas-barra') || ''; mov = localStorage.getItem('financas-animacoes') || '';
+      barra = localStorage.getItem('financas-barra') || '';
     } catch (e) {}
     var media = function (m) { return !!window.matchMedia && matchMedia(m).matches; };
     var escuro = t === 'escuro' || (t === 'auto' && media('(prefers-color-scheme: dark)'));
@@ -22,7 +22,7 @@
       barra = '';
       if (t === 'claro' || t === 'escuro') r.dataset.tema = t;
     }
-    r.dataset.mov = /^(tudo|uso|nada)$/.test(mov) ? mov : media('(prefers-reduced-motion: reduce)') ? 'nada' : 'tudo';
+    r.dataset.mov = media('(prefers-reduced-motion: reduce)') ? 'nada' : 'tudo';
     document.querySelector('meta[name="theme-color"]').setAttribute('content', barra || (escuro ? '#2B1E16' : '#3B2416'));
   })();
 </script>
@@ -81,7 +81,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--creme); color: var(--texto); font-family: var(--fonte); font-size: 15px; line-height: 1.45; }
-body { min-height: 100vh; -webkit-tap-highlight-color: transparent; }
+body { min-height: 100vh; padding-right: var(--rolagem, 0); -webkit-tap-highlight-color: transparent; } /* --rolagem: ver abrirModal */
 [hidden] { display: none !important; }
 h1, h2, h3 { font-family: var(--fonte-titulo); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
 h1 { font-size: 22px; } h2 { font-size: 18px; } h3 { font-size: 15px; font-family: var(--fonte); }
@@ -170,7 +170,7 @@ body.ocultar-valores .num, body.ocultar-valores #resumo-filtro, body.ocultar-val
 body.ocultar-valores .grafico canvas { pointer-events: none; }
 #cabecalho-titulo { font-family: var(--fonte-titulo); font-size: 18px; flex: 1; }
 /* Barra de baixo e o painel "Mais" */
-#barra-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--espuma); border-top: 1px solid var(--linha); display: grid;
+#barra-nav { position: fixed; left: 0; right: var(--rolagem, 0); bottom: 0; z-index: 20; background: var(--espuma); border-top: 1px solid var(--linha); display: grid;
   grid-template-columns: repeat(5, minmax(0, 104px)); justify-content: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
 #barra-nav button { border: none; background: none; color: var(--texto-suave); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 50px; font-size: 12px; border-radius: var(--r12, 12px); padding: 0; }
 #barra-nav button .ti { font-size: 23px; vertical-align: 0; padding: 1px 14px; border-radius: var(--rp, 999px); }
@@ -362,10 +362,10 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 }
 /* === FIM 1 === */
 </style>
-<link rel="stylesheet" href="css/temas-cores.css?v=5">
-<link rel="stylesheet" href="css/temas-estampas.css?v=5">
-<link rel="stylesheet" href="css/temas.css?v=5">
-<link rel="stylesheet" href="css/movimento.css?v=5">
+<link rel="stylesheet" href="css/temas-cores.css?v=6">
+<link rel="stylesheet" href="css/temas-estampas.css?v=6">
+<link rel="stylesheet" href="css/temas.css?v=6">
+<link rel="stylesheet" href="css/movimento.css?v=6">
 </head>
 <body>
 <!-- === 2 ESTRUTURA === -->
@@ -419,9 +419,9 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 <div id="modal-fundo" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="aviso" hidden role="status"></div>
 <!-- === FIM 2 === -->
-<script src="js/temas.js?v=5"></script>
-<script src="js/cenas.js?v=5"></script>
-<script src="js/movimento.js?v=5"></script>
+<script src="js/temas.js?v=6"></script>
+<script src="js/cenas.js?v=6"></script>
+<script src="js/movimento.js?v=6"></script>
 <script>
 /* === 3 ARMAZENAMENTO === */
 // Única parte do app que conversa com o banco. Para trocar de banco, troque só esta seção.
@@ -1003,6 +1003,8 @@ function abrirModal(html, aoMontar) {
   if ($('#modal-fundo').hidden) {
     focoAntes = document.activeElement;
     if (!(history.state && history.state.janela)) history.pushState({ janela: true }, '');
+    // No computador, a barra de rolagem some com a janela aberta. O lugar dela fica guardado: sem isso, a página inteira anda para o lado.
+    document.documentElement.style.setProperty('--rolagem', `${innerWidth - document.documentElement.clientWidth}px`);
   }
   const m = $('#modal');
   clearTimeout(limparJanela);
@@ -1025,7 +1027,7 @@ function fecharModal() {
   $('#modal-fundo').hidden = true; m.inert = true; // some da vista descendo; já não recebe toque nem foco
   clearTimeout(limparJanela);
   if (Mov.ligado()) limparJanela = setTimeout(() => { m.innerHTML = ''; }, 260); else m.innerHTML = '';
-  document.body.style.overflow = '';
+  document.body.style.overflow = ''; document.documentElement.style.removeProperty('--rolagem');
   if (history.state && history.state.janela) history.back();
   if (focoAntes && focoAntes.isConnected) focoAntes.focus({ preventScroll: true });
 }
@@ -1152,12 +1154,16 @@ function mostrarCena(tela) {
 function desenharCena() {
   const v = lerVisual(), hoje = todayISO(), ini = mesISO(), fim = monthEnd(ini);
   const passou = hoje > fim ? 1 : hoje < ini ? 0 : Number(hoje.slice(8)) / Number(fim.slice(8)); // folhas e flores se enchem com o mês
-  const cheias = EM_PIXEL.includes(v.tema) || v.tema === 'azulejo' ? '' : Math.round(9 * passou);
-  const arte = $('#heroi-arte'), chave = [v.tema, v.cor, v.desenho, raiz.dataset.tema, raiz.dataset.mov, cheias].join();
-  if (arte.dataset.chave === chave) return; // já está lá: não recomeça o movimento
-  arte.dataset.chave = chave;
-  arte.innerHTML = desenhoDoTopo(v.tema, v.desenho, passou);
-  Cena.ligar(arte);
+  const arte = $('#heroi-arte'), chave = [v.tema, v.cor, v.desenho, raiz.dataset.tema, raiz.dataset.mov].join(), desenho = desenhoDoTopo(v.tema, v.desenho, passou);
+  if (arte.dataset.chave !== chave) {
+    arte.dataset.chave = chave;
+    arte.innerHTML = desenho;
+    Cena.ligar(arte);
+  } else if ($('.ramo', arte)) { // a mesma cena em outro mês: só as folhas e flores mudam, e o sol e o vento seguem de onde estão
+    const ramo = $('.ramo', arte), novo = document.createElement('div');
+    novo.innerHTML = desenho;
+    if ($('.ramo', novo).innerHTML !== ramo.innerHTML) ramo.replaceChildren(...$('.ramo', novo).childNodes);
+  }
 }
 
 const PAGAMENTOS = { pix: 'Pix', debito: 'Débito', credito: 'Crédito', dinheiro: 'Dinheiro' };
@@ -2634,12 +2640,7 @@ TELAS.config = async function (el) {
         <button type="button" class="chip" data-tema="auto"><i class="ti ti-device-mobile"></i>Automático</button>
         <button type="button" class="chip" data-tema="claro"><i class="ti ti-sun"></i>Claro</button>
         <button type="button" class="chip" data-tema="escuro"><i class="ti ti-moon"></i>Escuro</button></div>
-      <p class="aj-rotulo">Animações</p>
-      <div class="chips" id="mov-opcoes">
-        <button type="button" class="chip" data-nivel="tudo">Completas</button>
-        <button type="button" class="chip" data-nivel="uso">Só as de uso</button>
-        <button type="button" class="chip" data-nivel="nada">Desligadas</button></div>
-      <p class="suave" style="margin-bottom:0">Automático segue o celular ou o computador. As animações completas também movem o desenho do alto do Mês. As escolhas ficam guardadas neste aparelho.</p></div>
+      <p class="suave" style="margin-bottom:0">Automático segue o celular ou o computador. As escolhas ficam guardadas neste aparelho.</p></div>
     <div class="cartao" id="lembrete-cartao"><h2>Lembrete diário</h2><p class="suave">Carregando…</p></div>
     <div class="cartao" id="frases-cartao"><h2>Minhas frases</h2></div>
     <div class="cartao"><h2>Backup e exportação</h2>
@@ -2713,11 +2714,11 @@ function montarAparencia(el) {
     $$('button', $(id, el)).forEach((b, i) => b.addEventListener('click', () => {
       const nova = lista[i][1];
       $$('button', $(id, el)).forEach((x) => x.setAttribute('aria-pressed', String(x === b))); // responde já; o tema abre quando as letras chegarem
-      trocar(b, nova).then(() => { const novo = $(`${id} [data-opcao="${lista[i][0]}"]`, el); if (novo) novo.focus({ preventScroll: true }); });
+      trocar(b, nova).then((valeu) => { const novo = valeu && $(`${id} [data-opcao="${lista[i][0]}"]`, el); if (novo) novo.focus({ preventScroll: true }); });
     }));
   };
-  // A tela toda muda de tema em círculo, a partir do botão tocado.
-  const trocar = (botao, visual) => Mov.revelar(botao, () => { escolherVisual(visual); desenhar(); Mov.marcarNav($('#barra-nav')); }, () => prepararVisual(visual));
+  // A tela toda muda de tema em círculo, a partir do botão tocado. Quem já foi para outra tela quando o tema chega vê essa tela se refazer.
+  const trocar = (botao, visual) => Mov.revelar(botao, () => { escolherVisual(visual); desenhar(); if (state.tela === 'config') Mov.marcarNav($('#barra-nav')); else router.go(state.tela); }, () => prepararVisual(visual));
   const desenhar = () => {
     const v = lerVisual(), tema = TEMAS.find((t) => t.id === v.tema);
     vistos[v.tema] = v;
@@ -2732,7 +2733,6 @@ function montarAparencia(el) {
     opcoes('#aj-cores', (tema ? tema.cores : []).map(([id, nome, [a, b, c]]) =>
       [id, { ...v, cor: id }, `<i class="aj-cor" aria-hidden="true" style="background:conic-gradient(${a} 0 50%, ${b} 0 75%, ${c} 0)"></i>`, nome, id === v.cor]));
     $$('#tema-opcoes [data-tema]', el).forEach((b) => marcar(b, b.dataset.tema === lerTema()));
-    $$('#mov-opcoes [data-nivel]', el).forEach((b) => marcar(b, b.dataset.nivel === raiz.dataset.mov));
   };
   desenhar();
   $$('#tema-opcoes [data-tema]', el).forEach((b) => b.addEventListener('click', () => {
@@ -2743,7 +2743,6 @@ function montarAparencia(el) {
     if (antes === depois) return; // de Automático para o mesmo claro: nada muda na tela
     desenhar();
   }));
-  $$('#mov-opcoes [data-nivel]', el).forEach((b) => b.addEventListener('click', () => { escolherMov(b.dataset.nivel); desenhar(); }));
 }
 
 // ---------- Configurações → Lembrete diário e frases ----------
@@ -3071,8 +3070,13 @@ async function importarBackup(tabelas) {
 if (window.matchMedia) {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     aplicarTema();
-    if (state.user) mostrarCena(state.tela);
+    if (state.user) mostrarCena(state.tela); else if (!$('#tela-login').hidden) Cena.ligar($('#login-arte'));
     if (state.user && Object.keys(graficos).length) router.go(state.tela);
+  });
+  // As animações são sempre completas. Só param se o aparelho pedir menos movimento (o <head> já abre assim).
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', (ev) => {
+    raiz.dataset.mov = ev.matches ? 'nada' : 'tudo';
+    if (state.user) mostrarCena(state.tela);
   });
 }
 
@@ -3086,6 +3090,20 @@ function aplicarOcultar(ligar) {
   b.title = b.getAttribute('aria-label');
   b.innerHTML = `<i class="ti ${ligar ? 'ti-eye-off' : 'ti-eye'}"></i>`;
 }
+
+// ---------- versão nova com o app aberto ----------
+// O site informa a data da publicação; a da página aberta é a de quando ela carregou. Uma vez só por versão: o GitHub pode levar
+// uns minutos para entregar a nova a todos.
+async function haVersaoNova() {
+  const noAr = Date.parse((await fetch('./', { method: 'HEAD', cache: 'no-store' })).headers.get('last-modified'));
+  if (!(noAr > Date.parse(document.lastModified)) || sessionStorage.getItem('financas-versao') === String(noAr)) return false;
+  sessionStorage.setItem('financas-versao', String(noAr));
+  return true;
+}
+// Janela aberta, ou um campo em que a pessoa escreveu e que continua à vista.
+const escritos = new WeakSet();
+document.addEventListener('input', (ev) => escritos.add(ev.target));
+function temAlgoPorSalvar() { return !$('#modal-fundo').hidden || $$('input, textarea').some((x) => escritos.has(x) && x.offsetParent && x.value); }
 
 // ---------- login e menu ----------
 function mostrarLogin() {
@@ -3166,6 +3184,15 @@ function ligarCasca() {
     Mov.animar($('#cabecalho'), [{ opacity: Number(!rolou), visibility: 'visible' }, { opacity: Number(rolou), visibility: 'visible' }], { duration: 180, easing: 'ease' });
   }, { rootMargin: '-64px 0px 0px' }).observe($('#heroi'));
   aplicarTema();
+  // Voltou para o app e há versão nova no ar: recarrega sozinho, como na agenda. Com algo por salvar, espera a próxima volta.
+  let conferindo = false;
+  const conferirVersao = async () => {
+    if (conferindo || document.visibilityState !== 'visible' || temAlgoPorSalvar()) return;
+    conferindo = true;
+    try { if (await haVersaoNova() && !temAlgoPorSalvar()) location.reload(); } catch (e) { /* sem internet: fica como está */ } finally { conferindo = false; }
+  };
+  document.addEventListener('visibilitychange', conferirVersao);
+  window.addEventListener('focus', conferirVersao);
   // App que ficou aberto e voltou em outro dia: atualiza (e vai ao mês novo, se estava no mês corrente).
   document.addEventListener('visibilitychange', () => {
     const hoje = todayISO();

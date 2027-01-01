@@ -11,7 +11,14 @@ const Cena = (() => {
   const podeAndar = (v) => viva === v && v.aVista && !document.hidden && !('descanso' in html.dataset);
   const inicio = (v) => (v.tema === 'reino' ? 31 : VOLTA); // abre no acontecimento; o dragão, já na pose do desenho parado
 
-  function pintar(v) { for (let x = -v.de; x < v.canvas.width; x += v.L) v.pincel.drawImage(v.tira, 0, v.q * ALT, v.L, ALT, x, 0, v.L, ALT); }
+  // Em janela mais larga que o panorama, ele se repete no Castelo e entra espelhado nos outros dois, como no desenho parado (css/temas.css).
+  function pintar(v) {
+    for (let k = Math.floor(v.de / v.L); k * v.L - v.de < v.canvas.width; k++) {
+      const lado = k % 2 && v.tema !== 'castelo' ? -1 : 1;
+      v.pincel.setTransform(lado, 0, 0, 1, (k + (lado < 0)) * v.L - v.de, 0);
+      v.pincel.drawImage(v.tira, 0, v.q * ALT, v.L, ALT, 0, 0, v.L, ALT);
+    }
+  }
   function andar(v) {
     clearTimeout(v.relogio); v.relogio = 0;
     const sim = podeAndar(v);
@@ -38,7 +45,7 @@ const Cena = (() => {
       onda.innerHTML = azulejosSoltos(v.desenho, v.arte.clientWidth, v.arte.clientHeight);
       v.arte.append(onda);
     }
-    setTimeout(() => { v.arte.classList.remove('acontece'); if (onda) onda.remove(); }, onda ? 5600 : 3200);
+    setTimeout(() => { if (viva === v) v.arte.classList.remove('acontece'); if (onda) onda.remove(); }, onda ? 5600 : 3200);
   }
 
   async function ligarPixel(v) {
@@ -52,7 +59,7 @@ const Cena = (() => {
     // O canvas cai exatamente em cima da imagem de fundo: mesma escala e mesmo recuo.
     const largura = v.arte.clientWidth, x = estilo.backgroundPositionX, recuo = x.endsWith('%') ? (largura - v.L * 2) * (parseFloat(x) / 100) : parseFloat(x);
     const de = -recuo / 2, inteiro = Math.floor(de);
-    v.de = ((inteiro % v.L) + v.L) % v.L;
+    v.de = inteiro; v.largura = largura;
     v.canvas = document.createElement('canvas'); v.canvas.className = 'cena-viva';
     v.canvas.width = Math.ceil(largura / 2) + 1; v.canvas.height = ALT;
     v.canvas.style.width = `${v.canvas.width * 2}px`; v.canvas.style.left = `${(inteiro - de) * 2}px`;
@@ -80,11 +87,14 @@ const Cena = (() => {
     acordar();
   }
   // A tela da cena acabou de abrir: o desenho nasce (.entrando) e começa pelo acontecimento.
+  let chegada = 0;
   function chegar() {
+    medir();
     const v = viva;
     if (!v) return;
+    clearTimeout(chegada); // saiu e voltou depressa: a chegada de agora vai até o fim
     v.arte.classList.add('entrando');
-    setTimeout(() => v.arte.classList.remove('entrando'), 1600);
+    chegada = setTimeout(() => v.arte.classList.remove('entrando'), 1600);
     if (v.tira) v.q = inicio(v); else if (v.tema === 'azulejo') acontecer(v);
   }
   // Algo aconteceu no app (salvou um lançamento, mudou o mês): a cena responde.
@@ -100,8 +110,10 @@ const Cena = (() => {
   }
   for (const ev of ['pointerdown', 'scroll', 'keydown', 'focus']) window.addEventListener(ev, acordar, { passive: true });
   document.addEventListener('visibilitychange', acordar);
+  // O canvas tem a largura da arte. Mudou de tamanho, ou a tira chegou com a pessoa em outra tela (a arte escondida mede zero): refaz quando a arte aparece.
+  function medir() { if (viva && viva.canvas && viva.arte.clientWidth && viva.arte.clientWidth !== viva.largura) ligar(viva.arte); }
   let medindo = 0;
-  window.addEventListener('resize', () => { clearTimeout(medindo); medindo = setTimeout(() => { if (viva && viva.canvas) ligar(viva.arte); }, 200); });
+  window.addEventListener('resize', () => { clearTimeout(medindo); medindo = setTimeout(medir, 200); });
 
   return { ligar, chegar, reagir };
 })();

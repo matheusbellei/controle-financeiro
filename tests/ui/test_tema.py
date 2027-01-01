@@ -17,7 +17,7 @@ class Tema(UITest):
         self.page.emulate_media(color_scheme='dark')
         self.assertEqual(self.fundo(), ESCURO)
         # o aviso de troca de tema do sistema chega um instante depois
-        self.page.wait_for_function("document.querySelector('meta[name=\"theme-color\"]').content === '#2B1E16'")
+        self.page.wait_for_selector('meta[name="theme-color"][content="#2B1E16"]', state='attached')
 
     def test_escolher_escuro_fica_lembrado(self):
         self.login()

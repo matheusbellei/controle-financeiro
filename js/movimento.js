@@ -121,18 +121,29 @@ const Mov = (() => {
   const piscar = (el) => animar(el, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 220, easing: 'ease-in-out' });
   const negar = (el) => animar(el, [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 300, easing: 'ease-out' });
   // Troca de tema: espera as letras e a imagem (no máximo 0,7 s) e abre o tema novo em círculo, a partir do botão tocado.
+  // Tocou em outro enquanto o primeiro chegava? Vale o último toque. Devolve se a troca aconteceu.
   let pedido = 0;
   async function revelar(origem, mudar, preparar) {
-    if (!document.startViewTransition || !ligado()) { mudar(); return; }
     const vez = ++pedido;
+    if (!document.startViewTransition || !ligado()) { mudar(); return true; }
     const r = origem.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     await Promise.race([Promise.allSettled(preparar()), new Promise((ok) => { setTimeout(ok, 700); })]);
-    if (vez !== pedido) return; // tocou em outro tema enquanto este chegava
+    if (vez !== pedido) return false;
     const raio = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const t = document.startViewTransition(mudar);
+    // Enquanto o círculo se abre, o navegador entrega o toque à página, e não ao botão: a abertura termina na hora e o toque vai para o que está embaixo.
+    const repassar = (ev) => {
+      if (ev.target !== document.documentElement) return;
+      t.skipTransition();
+      const alvo = document.elementFromPoint(ev.clientX, ev.clientY);
+      if (alvo && alvo !== document.documentElement) alvo.click();
+    };
+    document.addEventListener('click', repassar);
+    t.finished.catch(() => {}).then(() => setTimeout(() => document.removeEventListener('click', repassar), 400)); // quem encostou o dedo no fim da abertura solta depois dela
     t.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },
       { duration: 560, easing: 'cubic-bezier(.45, 0, .2, 1)', pseudoElement: '::view-transition-new(root)' })).catch(() => {});
     await t.updateCallbackDone;
+    return true;
   }
   return { ligado, animar, entrar, trocarTexto, marcarNav, fotografar, transformar, folhear, piscar, negar, revelar };
 })();

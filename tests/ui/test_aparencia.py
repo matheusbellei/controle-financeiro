@@ -103,10 +103,9 @@ class Aparencia(UITest):
         self.assertEqual(p.get_attribute('meta[name="theme-color"]', 'content'), alto)
 
     def test_escolha_quebrada_abre_no_cafe(self):
-        self.page.add_init_script("localStorage.setItem('financas-visual', '{\"tema\":\"inexistente\",\"cor\":\"x\"}'); localStorage.setItem('financas-animacoes', 'x');")
+        self.page.add_init_script("localStorage.setItem('financas-visual', '{\"tema\":\"inexistente\",\"cor\":\"x\"}');")
         self.login()
         self.assertIsNone(self.html('visual'))
-        self.assertEqual(self.html('mov'), 'tudo')
 
     def test_desenho_nunca_fica_por_baixo_do_saldo(self):
         # Saldo comprido, no celular estreito e no largo: galho, folhas e sol começam depois do texto.
@@ -132,3 +131,29 @@ class Aparencia(UITest):
                 for tela in ['mes', 'orcamento', 'ano', 'tags', 'config', 'reembolsos']:  # Gráficos fica de fora: o Chart.js daqui é de mentira e não encolhe o canvas
                     self.go(tela)
                     self.assertLessEqual(self.page.evaluate('document.documentElement.scrollWidth'), 320, tela)
+
+    def test_no_computador_titulo_e_saldo_comecam_onde_comeca_o_conteudo(self):
+        for tema in TEMAS:
+            for largura in [760, 1280, 2866]:  # 2866: tela de 1920 com o navegador em 67%
+                with self.subTest(tema=tema, largura=largura):
+                    self.ctx.close(); self.setUp()
+                    self.page.set_viewport_size({'width': largura, 'height': 900})
+                    self.escolhido(tema); self.login()
+                    p = self.page
+                    esquerda = lambda sel: p.eval_on_selector(sel, 'e => e.getBoundingClientRect().left')
+                    conteudo = p.evaluate("(() => { const m = document.querySelector('main'); return m.getBoundingClientRect().left + parseFloat(getComputedStyle(m).paddingLeft); })()")
+                    self.assertAlmostEqual(esquerda('#heroi-titulo'), conteudo, delta=1)
+                    self.assertAlmostEqual(esquerda('.heroi-placa' if tema in ('castelo', 'reino', 'biblioteca') else '#heroi-saldo .rotulo'), conteudo, delta=5)
+                    self.go('orcamento')
+                    self.assertAlmostEqual(esquerda('#cabecalho-titulo'), conteudo, delta=1)
+
+    def test_no_computador_as_montanhas_comecam_depois_do_saldo(self):
+        for largura in [720, 1000, 1280, 1920, 2866]:
+            with self.subTest(largura=largura):
+                self.ctx.close(); self.setUp()
+                self.page.set_viewport_size({'width': largura, 'height': 900})
+                self.escolhido('sumi'); self.login()
+                folga = self.page.evaluate("""(() => { const n = document.querySelector('#heroi-saldo .num'); n.textContent = '-R$ 117.098,20';
+                  const r = document.createRange(); r.selectNodeContents(n);
+                  return Math.min(...[...document.querySelectorAll('#heroi-arte .arte-larga path')].map((m) => m.getBoundingClientRect().left)) - r.getBoundingClientRect().right; })()""")
+                self.assertGreater(folga, 0)
