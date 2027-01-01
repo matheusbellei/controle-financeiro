@@ -33,7 +33,7 @@
 :root[data-visual="formas"] { --fonte: 'Outfit', system-ui, sans-serif; --altura-letra: .505; --fonte-titulo: var(--fonte); --r8: 12px; --r10: 16px; --r12: 18px; --r14: 18px; --r16: 26px; --raio: 24px; --rfolha: 28px 28px 0 0; }
 :root[data-visual="sumi"] { --fonte: 'Zen Kaku Gothic New', system-ui, sans-serif; --fonte-titulo: 'Shippori Mincho', Georgia, serif; --peso-titulo: 500; --r8: 2px 7px 3px 6px; --r10: 3px 10px 4px 9px; --r12: 3px 11px 4px 10px; --r14: 3px 12px 4px 11px; --r16: 4px 16px 5px 14px; --rp: 4px 14px 6px 12px; --raio: 4px 14px 5px 12px; --rfolha: 5px 18px 0 0; }
 :root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --fonte-titulo: 'Jersey 10', system-ui, sans-serif; --letreiro: var(--fonte-titulo); --t-barra: 28px; --t-titulo: 28px; --t-grande: 28px; --t-valor: 34px; --altura-letra: .546;
-  --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --rb: 0px; --raio: 6px; --rfolha: 8px 8px 0 0; }
+  --r8: 3px; --r10: 4px; --r12: 4px; --r14: 4px; --r16: 8px; --rp: 4px; --rb: 0px; --rc: 4px; --raio: 6px; --rfolha: 8px 8px 0 0; } /* --rc: redonda, a cor da tag sumia inteira no canto em degrau */
 /* A letra de pixel só sai nítida quando cada ponto dela cai num número inteiro de pontos da tela. No computador: 37,33 px com zoom de 100%,
    56 px com zoom de 67% (o que o Matheus usa). Os títulos, de 28 px, já caem certo no de 67%. */
 @media (min-width: 701px) { :root:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) { --t-valor: 37.33px; } }
@@ -181,9 +181,6 @@
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .btn-principal { box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .3); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.cartao, .lista, .bloco, .chip) { box-shadow: inset 0 -4px 0 rgba(var(--sombra-rgb), .1); }
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) :is(.barra, .barra-empilhada) { border-radius: 2px; }
-/* Limite estourado: além da cor, a barra fica listrada. Nos temas avermelhados, a cor sozinha não bastaria. */
-[data-visual] .barra.estourou > div { --risca: color-mix(in oklab, var(--alerta) 62%, var(--latte)); background: repeating-linear-gradient(-45deg, var(--alerta) 0 6px, var(--risca) 6px 9px); }
-:is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .barra.estourou > div { background: repeating-linear-gradient(90deg, var(--alerta) 0 6px, var(--risca) 6px 8px); }
 @media (min-width: 381px) { [data-visual="biblioteca"] #modal .chips .chip { padding-inline: 12px; } }
 
 /* ===== Barra de baixo: o + tem a forma do tema ===== */
@@ -201,9 +198,12 @@
 [data-visual="sumi"] #novo-lancamento::before { border-radius: 47% 53% 50% 50% / 52% 48% 54% 46%; }
 
 /* ===== Linha de hoje, na lista de lançamentos: a "linha do agora" da agenda (os desenhos ficam em temas-estampas.css) ===== */
-[data-visual] .agora { display: block; flex: 1; align-self: center; position: relative; height: 0; margin-left: -8px; }
-[data-visual] .hoje .dia-topo > span:first-child { padding: 3px 10px; margin-left: -4px; border-radius: var(--rp); background: var(--caramelo); color: var(--sobre-caramelo); }
-[data-visual] .hoje .dia-topo { align-items: center; }
+[data-visual] .agora { display: block; flex: 1; align-self: center; position: relative; height: 0; margin-left: -8px; container: linha-de-hoje / inline-size; }
+/* No celular, com gasto e entrada no mesmo dia, o enfeite só aparece se couber entre a data e os valores (antes caía em cima do "+"). Se nem os dois cabem juntos, os valores descem. */
+@container linha-de-hoje (max-width: 55px) { [data-visual] .agora::before, [data-visual] .agora::after, [data-visual] .agora i { visibility: hidden; } }
+[data-visual] .hoje .dia-topo { align-items: center; flex-wrap: wrap; row-gap: 2px; }
+[data-visual] .hoje .dia-topo > span:first-child { white-space: nowrap; padding: 3px 10px; margin-left: -4px; border-radius: var(--rp); background: var(--caramelo); color: var(--sobre-caramelo); }
+[data-visual] .hoje .dia-topo > span:last-child { margin-left: auto; }
 [data-visual] .agora::before { content: ''; position: absolute; left: 0; right: 0; box-sizing: border-box; }
 /* Espada, sopro do dragão e pena com tinta mágica: a ponta fica na direita e o corpo se repete até ela. */
 :is([data-visual="castelo"], [data-visual="reino"], [data-visual="biblioteca"]) .agora::before { top: calc(1px - var(--agora-meio)); height: var(--agora-a); padding-right: var(--agora-l); background: var(--agora-ponta) right top / var(--agora-l) 100% no-repeat border-box, var(--agora-corpo) right top / auto 100% repeat-x content-box; }

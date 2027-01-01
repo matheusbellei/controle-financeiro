@@ -157,3 +157,45 @@ class Aparencia(UITest):
                   const r = document.createRange(); r.selectNodeContents(n);
                   return Math.min(...[...document.querySelectorAll('#heroi-arte .arte-larga path')].map((m) => m.getBoundingClientRect().left)) - r.getBoundingClientRect().right; })()""")
                 self.assertGreater(folga, 0)
+
+    def test_hoje_com_gasto_e_entrada_cabe_no_celular(self):
+        # O enfeite da linha de hoje caía em cima do "+" ("+R$ 20,00" parecia "-R$ 20,00"), e a data quebrava em duas linhas.
+        p = self.page
+        p.set_viewport_size({'width': 360, 'height': 740})
+        self.login()
+        linha = lambda kind, valor: dict(owner_id='u1', kind=kind, amount_cents=valor, description='x', purchase_date=self.TODAY,
+                                         competence_date=self.TODAY, tag_id=None, payment='pix' if kind == 'gasto' else None)
+        medir = """() => {
+          const [data, enfeite, valor] = document.querySelector('.dia.hoje .dia-topo').children, e = getComputedStyle(enfeite, '::before');
+          const v = valor.getBoundingClientRect(), l = enfeite.getBoundingClientRect(), alto = l.top + parseFloat(e.top);
+          const aparece = e.visibility === 'visible', naMesmaAltura = alto < v.bottom && alto + parseFloat(e.height) > v.top;
+          return { aparece, cobre: aparece && naMesmaAltura && l.left + parseFloat(e.width) > v.left, altura: data.clientHeight,
+            cortada: data.scrollWidth > data.clientWidth, foraDaTela: v.right > innerWidth || v.left < 0 }; }"""
+        def por_tema():
+            r = {}
+            for tema, cor in TEMAS.items():
+                p.evaluate("(v) => { escolherVisual(v); return router.go('mes'); }", dict(tema=tema, cor=cor, desenho='petala' if tema == 'azulejo' else ''))
+                self.pronto(); r[tema] = p.evaluate(medir)
+            return r
+        self.seed('transactions', [linha('gasto', 990)])
+        folgado = por_tema()
+        self.assertEqual([t for t, m in folgado.items() if not m['aparece']], [])
+        for extra in ([linha('receita', 2000)], [linha('gasto', 1565624), linha('receita', 4757056)]):
+            self.seed('transactions', extra)
+            ruins = {t: m for t, m in por_tema().items() if m['cobre'] or m['cortada'] or m['foraDaTela'] or m['altura'] != folgado[t]['altura']}
+            self.assertEqual(ruins, {})
+
+    def test_limite_estourado_e_uma_barra_lisa_na_cor_de_alerta(self):
+        self.login(); p = self.page
+        self.seed('tags', [dict(name=n, color='#C68B59', icon='tag', parent_id=None, archived=False, created_by='u1') for n in ('Casa', 'Lazer')])
+        t = {x['name']: x['id'] for x in self.db('tags')}
+        self.seed('budgets', [dict(owner_id='u1', tag_id=i, monthly_cents=10000) for i in t.values()])
+        self.seed('transactions', [dict(owner_id='u1', kind='gasto', amount_cents=v, description='x', purchase_date=self.TODAY, competence_date=self.TODAY,
+                                        tag_id=t[n], payment='pix') for n, v in (('Casa', 3000), ('Lazer', 15000))])
+        ler = """() => { const e = (s) => getComputedStyle(document.querySelector(`#orcamentos .barra${s} > div`));
+          const cor = (v) => { const d = document.body.appendChild(document.createElement('div')); d.style.color = v; const c = getComputedStyle(d).color; d.remove(); return c; };
+          return { desenho: e('.estourou').backgroundImage, alerta: e('.estourou').backgroundColor === cor('var(--alerta)'), igualEmDia: e('.estourou').backgroundColor === e(':not(.estourou)').backgroundColor }; }"""
+        for tema, cor in TEMAS.items():
+            p.evaluate("async (v) => { escolherVisual(v); state.tags = await store.list('tags'); return router.go('mes'); }", dict(tema=tema, cor=cor, desenho='petala' if tema == 'azulejo' else ''))
+            self.pronto()
+            self.assertEqual(p.evaluate(ler), {'desenho': 'none', 'alerta': True, 'igualEmDia': False}, tema)

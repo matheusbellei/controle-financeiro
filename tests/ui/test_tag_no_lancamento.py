@@ -81,3 +81,35 @@ class TagNoLancamento(UITest):
         p.select_option('#lanc-tag', '__nova__'); p.click('#nt-salvar')
         self.assertIn('Dê um nome', p.inner_text('#nt-erro'))
         self.assertEqual(len(self.db('tags')), 2)
+
+    def test_cores_aparecem_e_recebem_o_toque_nos_temas_em_pixel(self):
+        # O canto em degrau desses temas comia a cor redonda inteira: sem área, ela não aparecia nem recebia o toque.
+        self.preparar(); p = self.page
+        sumidas = """() => { const cores = [...document.querySelectorAll('#modal .paleta [data-cor]')];
+          return cores.length ? cores.filter((b) => {
+            b.scrollIntoView({ block: 'center' });
+            const r = b.getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) !== b;
+          }).length : 'sem paleta'; }"""
+        r = {}
+        for tema, cor in (('castelo', 'ametista'), ('reino', 'ouro'), ('biblioteca', 'safira')):
+            p.evaluate('(v) => escolherVisual(v)', dict(tema=tema, cor=cor, desenho=''))
+            p.select_option('#lanc-tag', '__nova__')
+            r[f'{tema}: criar tag no lançamento'] = p.evaluate(sumidas)
+            p.click('#nt-cancelar')
+            p.select_option('#lanc-tag', label='Saúde'); p.select_option('#lanc-subtag', '__nova__')
+            r[f'{tema}: criar subtag no lançamento'] = p.evaluate(sumidas)
+            p.click('#nt-cancelar')
+        p.click('#lanc-cancelar'); self.go('tags')
+        for tema, cor in (('castelo', 'ametista'), ('reino', 'ouro'), ('biblioteca', 'safira')):
+            p.evaluate('(v) => escolherVisual(v)', dict(tema=tema, cor=cor, desenho=''))
+            p.click('#tag-nova'); p.wait_for_selector('#tag-nome')
+            r[f'{tema}: nova tag em Tags'] = p.evaluate(sumidas)
+            p.click('#tag-cancelar'); self.nova_subtag('Saúde')
+            r[f'{tema}: nova subtag em Tags'] = p.evaluate(sumidas)
+            p.click('#subtag-cancelar')
+        self.assertEqual({k: v for k, v in r.items() if v}, {})
+        self.nova_subtag('Saúde'); p.fill('#subtag-nome', 'Exames')
+        p.click('#modal .paleta [data-cor="#D81B60"]'); p.click('#subtag-salvar')
+        p.wait_for_selector('#subtag-nome', state='detached')
+        self.assertEqual(self.tag('Exames')['color'], '#D81B60')

@@ -330,7 +330,7 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 .bolinha { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--cor); color: var(--sobre-cor); flex: none; }
 .bolinha .ti { font-size: 15px; vertical-align: 0; }
 .paleta { display: flex; flex-wrap: wrap; gap: 6px; }
-.paleta button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
+.paleta button { width: 28px; height: 28px; border-radius: var(--rc, 50%); border: 2px solid transparent; }
 .paleta button.ativo { border-color: var(--texto); }
 .icones { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
 .icones button { border: 1px solid transparent; background: var(--espuma); border-radius: var(--r8, 8px); padding: 6px 0; }
@@ -362,10 +362,10 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 }
 /* === FIM 1 === */
 </style>
-<link rel="stylesheet" href="css/temas-cores.css?v=6">
-<link rel="stylesheet" href="css/temas-estampas.css?v=6">
-<link rel="stylesheet" href="css/temas.css?v=6">
-<link rel="stylesheet" href="css/movimento.css?v=6">
+<link rel="stylesheet" href="css/temas-cores.css?v=7">
+<link rel="stylesheet" href="css/temas-estampas.css?v=7">
+<link rel="stylesheet" href="css/temas.css?v=7">
+<link rel="stylesheet" href="css/movimento.css?v=7">
 </head>
 <body>
 <!-- === 2 ESTRUTURA === -->
@@ -419,9 +419,9 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 <div id="modal-fundo" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="aviso" hidden role="status"></div>
 <!-- === FIM 2 === -->
-<script src="js/temas.js?v=6"></script>
-<script src="js/cenas.js?v=6"></script>
-<script src="js/movimento.js?v=6"></script>
+<script src="js/temas.js?v=7"></script>
+<script src="js/cenas.js?v=7"></script>
+<script src="js/movimento.js?v=7"></script>
 <script>
 /* === 3 ARMAZENAMENTO === */
 // Única parte do app que conversa com o banco. Para trocar de banco, troque só esta seção.
@@ -1597,10 +1597,10 @@ function abrirLancamentoCompleto(tx = null) {
     <label class="campo" id="campo-dividido" style="display:flex; gap:8px; align-items:flex-start">
       <input type="checkbox" id="lanc-dividido" style="width:auto; margin-top:3px" ${dividido ? 'checked' : ''}>
       <span style="margin:0">Parte disso é de outra pessoa<br><span class="suave">Você paga agora e ela devolve depois. O que faltar voltar aparece em “Reembolsos a receber”.</span></span></label>
-    <div class="campo" id="campo-minha" hidden><span>Quanto é seu?</span>
-      <input id="lanc-minha" data-moeda inputmode="numeric" value="${dividido ? mascaraDigitos(String(tx.minha_parte_cents)) : ''}">
-      <div class="chips" style="margin:8px 0 4px"><button type="button" class="chip" data-minha="metade">Metade</button><button type="button" class="chip" data-minha="nada">Nada, é tudo dela</button></div>
-      <div class="suave" id="lanc-minha-resumo"></div></div>
+    <div class="campo" id="campo-dela" hidden><span>Quanto é dela?</span>
+      <input id="lanc-dela" data-moeda inputmode="numeric" aria-label="Quanto é da outra pessoa" value="${dividido ? mascaraDigitos(String(Math.abs(tx.amount_cents) - tx.minha_parte_cents)) : ''}">
+      <div class="chips" style="margin:8px 0 4px"><button type="button" class="chip" data-dela="metade">Metade</button><button type="button" class="chip" data-dela="tudo">Tudo é dela</button></div>
+      <div class="suave" id="lanc-dela-resumo"></div></div>
     <label class="campo" id="campo-estorno" style="display:flex; gap:8px; align-items:center">
       <input type="checkbox" id="lanc-estorno" style="width:auto" ${tx && tx.amount_cents < 0 ? 'checked' : ''}><span style="margin:0">É um estorno (devolução)</span></label>
     ${[['reembolso_cupom_cents', 'Cupom de'], ['reembolso_combinado_cents', 'Combinado para abater depois:']].filter(([k]) => tx && tx[k]).map(([k, n]) =>
@@ -1643,6 +1643,7 @@ function abrirLancamentoCompleto(tx = null) {
         parcManual = true;
         valoresParc[i] = parseBRL(inp.value) || 0;
         $('#lanc-valor', m).value = mascaraDigitos(String(somar()));
+        seguirTotal();
       }));
       somar();
     };
@@ -1658,8 +1659,8 @@ function abrirLancamentoCompleto(tx = null) {
       $('#campo-estorno', m).hidden = !estornoAntigo;
       const podeDividir = f.tipo === 'gasto' && !estornoAntigo;
       $('#campo-dividido', m).hidden = !podeDividir;
-      $('#campo-minha', m).hidden = !podeDividir || !$('#lanc-dividido', m).checked;
-      resumoMinha();
+      $('#campo-dela', m).hidden = !podeDividir || !$('#lanc-dividido', m).checked;
+      resumoDela();
       $('#campo-extra', m).hidden = f.tipo !== 'gasto';
       $('#campo-extra-valor', m).hidden = f.tipo !== 'gasto' || !$('#lanc-extra', m).checked;
       $('#campo-parcelas', m).hidden = editando || !credito;
@@ -1692,35 +1693,30 @@ function abrirLancamentoCompleto(tx = null) {
     $$('[data-pag]', m).forEach((b) => b.addEventListener('click', () => { f.pag = b.dataset.pag; atualizar(); }));
     for (const id of ['#lanc-data', '#lanc-parcelas']) $(id, m).addEventListener('input', atualizar);
     $('#lanc-estorno', m).addEventListener('change', atualizar);
-    // Parte de outra pessoa: sugere metade ao marcar e mostra quanto vão devolver.
-    let minhaManual = dividido;
-    const resumoMinha = () => {
-      const total = parseBRL($('#lanc-valor', m).value) || 0;
-      const txt = $('#lanc-minha', m).value.trim();
-      const minha = txt ? parseBRL(txt) : null;
-      $('#lanc-minha-resumo', m).textContent = minha === null ? 'Informe quanto é seu.'
-        : minha > total ? 'Sua parte não pode passar do valor.'
-        : `Você fica com ${formatBRL(minha)} · vão te devolver ${formatBRL(total - minha)}.`;
+    // Parte de outra pessoa: sugere metade ao marcar. "Metade" e "Tudo é dela" acompanham o total até a pessoa digitar.
+    let divisao = !dividido ? 'metade' : tx.minha_parte_cents ? 'digitada' : 'tudo';
+    const resumoDela = () => {
+      const total = parseBRL($('#lanc-valor', m).value) || 0, dela = parseBRL($('#lanc-dela', m).value);
+      $('#lanc-dela-resumo', m).textContent = dela === null ? 'Informe quanto é dela.'
+        : dela > total ? 'A parte dela não pode passar do valor.'
+        : `Você fica com ${formatBRL(total - dela)} · vão te devolver ${formatBRL(dela)}.`;
     };
-    const sugerirMinha = () => {
-      if (minhaManual) return;
-      $('#lanc-minha', m).value = mascaraDigitos(String(Math.floor((parseBRL($('#lanc-valor', m).value) || 0) / 2)));
-    };
-    $('#lanc-dividido', m).addEventListener('change', () => { sugerirMinha(); atualizar(); });
-    $('#lanc-minha', m).addEventListener('input', () => { minhaManual = true; resumoMinha(); });
-    $('#lanc-valor', m).addEventListener('input', () => { sugerirMinha(); resumoMinha(); });
-    $$('[data-minha]', m).forEach((b) => b.addEventListener('click', () => {
-      minhaManual = true;
+    const sugerirDela = () => {
+      if (divisao === 'digitada') return;
       const total = parseBRL($('#lanc-valor', m).value) || 0;
-      $('#lanc-minha', m).value = mascaraDigitos(String(b.dataset.minha === 'nada' ? 0 : Math.floor(total / 2)));
-      resumoMinha();
-    }));
+      $('#lanc-dela', m).value = mascaraDigitos(String(divisao === 'tudo' ? total : Math.ceil(total / 2)));
+    };
+    $('#lanc-dividido', m).addEventListener('change', () => { sugerirDela(); atualizar(); });
+    $('#lanc-dela', m).addEventListener('input', () => { divisao = 'digitada'; resumoDela(); });
+    $('#lanc-dela', m).addEventListener('focus', (ev) => { if (divisao !== 'digitada') setTimeout(() => ev.target.select()); }); // a sugestão vem selecionada: é só digitar por cima
+    $$('[data-dela]', m).forEach((b) => b.addEventListener('click', () => { divisao = b.dataset.dela; sugerirDela(); resumoDela(); }));
     // A parte extraordinária acompanha o total até a pessoa mexer nela.
     let extraManual = !!(tx && tx.extraordinario);
     const sugerirExtra = () => { if (!extraManual) $('#lanc-extra-valor', m).value = $('#lanc-valor', m).value; };
     $('#lanc-extra', m).addEventListener('change', () => { sugerirExtra(); atualizar(); });
     $('#lanc-extra-valor', m).addEventListener('input', () => { extraManual = true; });
-    $('#lanc-valor', m).addEventListener('input', sugerirExtra);
+    const seguirTotal = () => { sugerirDela(); resumoDela(); sugerirExtra(); };
+    $('#lanc-valor', m).addEventListener('input', seguirTotal);
     // Mudar o total volta a dividir igual.
     $('#lanc-valor', m).addEventListener('input', () => { parcManual = false; desenharParcelas(); });
     $('#lanc-fechar', m).addEventListener('click', fecharModal);
@@ -1782,10 +1778,10 @@ async function salvarLancamento(tx, f) {
   const payment = gasto ? f.pag : null;
   const estorno = f.tipo === 'gasto' && $('#lanc-estorno').checked;
   const dividindo = f.tipo === 'gasto' && !estorno && $('#lanc-dividido').checked;
-  const minhaTxt = dividindo ? $('#lanc-minha').value.trim() : '';
-  const minha = minhaTxt ? parseBRL(minhaTxt) : null;
-  if (dividindo && minha === null) { erro.textContent = 'Informe quanto é seu, ou desmarque “Parte disso é de outra pessoa”.'; return; }
-  if (minha !== null && (minha < 0 || minha > valor)) { erro.textContent = 'Sua parte precisa estar entre R$ 0,00 e o valor do lançamento.'; return; }
+  const dela = dividindo ? parseBRL($('#lanc-dela').value) : null;
+  if (dividindo && dela === null) { erro.textContent = 'Informe quanto é dela, ou desmarque “Parte disso é de outra pessoa”.'; return; }
+  if (dela !== null && (dela < 0 || dela > valor)) { erro.textContent = 'A parte dela precisa estar entre R$ 0,00 e o valor do lançamento.'; return; }
+  const minha = dela === null ? null : valor - dela; // digita-se a parte dela; o banco guarda a minha
   const fatura = payment === 'credito' ? $('#lanc-fatura').value : null;
   if (payment === 'credito' && !fatura) { erro.textContent = 'Informe quando cai na fatura do cartão.'; return; }
   if (fatura && fatura < data) { erro.textContent = 'A data da fatura não pode ser antes da compra.'; return; }
