@@ -110,7 +110,7 @@ class Aparencia(UITest):
 
     def test_desenho_nunca_fica_por_baixo_do_saldo(self):
         # Saldo comprido, no celular estreito e no largo: galho, folhas e sol começam depois do texto.
-        for tema, peca in [('sumi', '.flor'), ('formas', '.folha, .sol')]:
+        for tema, peca in [('sumi', '.flor'), ('formas', '.folha, .sol > circle')]:
             for largura in [320, 360, 390, 412]:
                 with self.subTest(tema=tema, largura=largura):
                     self.ctx.close(); self.setUp()

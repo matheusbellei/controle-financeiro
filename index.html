@@ -362,10 +362,10 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 }
 /* === FIM 1 === */
 </style>
-<link rel="stylesheet" href="css/temas-cores.css?v=4">
-<link rel="stylesheet" href="css/temas-estampas.css?v=4">
-<link rel="stylesheet" href="css/temas.css?v=4">
-<link rel="stylesheet" href="css/movimento.css?v=4">
+<link rel="stylesheet" href="css/temas-cores.css?v=5">
+<link rel="stylesheet" href="css/temas-estampas.css?v=5">
+<link rel="stylesheet" href="css/temas.css?v=5">
+<link rel="stylesheet" href="css/movimento.css?v=5">
 </head>
 <body>
 <!-- === 2 ESTRUTURA === -->
@@ -419,9 +419,9 @@ details summary { cursor: pointer; color: var(--texto-suave); font-size: 14px; p
 <div id="modal-fundo" hidden><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="aviso" hidden role="status"></div>
 <!-- === FIM 2 === -->
-<script src="js/temas.js?v=4"></script>
-<script src="js/cenas.js?v=4"></script>
-<script src="js/movimento.js?v=4"></script>
+<script src="js/temas.js?v=5"></script>
+<script src="js/cenas.js?v=5"></script>
+<script src="js/movimento.js?v=5"></script>
 <script>
 /* === 3 ARMAZENAMENTO === */
 // Única parte do app que conversa com o banco. Para trocar de banco, troque só esta seção.
@@ -1140,12 +1140,13 @@ function lugarDoOlho() {
   if (olho.parentElement !== lugar) lugar.insertBefore(olho, $('#cabecalho-usuario', lugar));
 }
 function mostrarCena(tela) {
-  const sim = temTema() && tela === 'mes', app = $('#app');
-  if (sim && !app.classList.contains('com-cena')) app.classList.remove('rolou'); // chegou agora: começa do alto, com a cena inteira
+  const sim = temTema() && tela === 'mes', app = $('#app'), chegou = sim && !app.classList.contains('com-cena');
+  if (chegou) app.classList.remove('rolou'); // começa do alto, com a cena inteira
   $('#heroi').hidden = !sim;
   app.classList.toggle('com-cena', sim);
   lugarDoOlho();
   if (sim) desenharCena();
+  if (chegou) Cena.chegar();
   pintarBarra();
 }
 function desenharCena() {
@@ -1174,7 +1175,7 @@ function irParaMes(delta, tela) {
   mudarMes(delta);
   Mov.trocarTexto($(`#tela-${tela} .nav-mes h1`), tela === 'ano' ? String(state.year) : `${MESES[state.month - 1]} ${state.year}`, Math.sign(delta));
   router.go(tela);
-  if (tela === 'mes') Cena.virarMes(delta);
+  if (tela === 'mes') Cena.reagir();
 }
 // Salvou: o lançamento acende na lista, e a cena do topo responde assim que a janela sai da frente.
 function celebrar(ids) {
@@ -1498,7 +1499,7 @@ function grupoHTML(g) {
   const soma = (f) => g.itens.filter(f).reduce((s, t) => s + t.amount_cents, 0);
   const saiu = soma((t) => t.kind !== 'receita'), entrou = soma((t) => t.kind === 'receita');
   const hoje = !g.fatura && g.dia === todayISO();
-  return `<section class="dia${hoje ? ' hoje' : ''}" data-grupo="${g.dia}${g.fatura ? 'f' : ''}"><h3 class="dia-topo"><span>${g.fatura ? `<i class="ti ti-credit-card" aria-hidden="true"></i> Fatura do cartão · ${formatDateBR(g.dia).slice(0, 5)}` : nomeDoDia(g.dia)}</span>${hoje ? '<i class="agora" aria-hidden="true"></i>' : ''}
+  return `<section class="dia${hoje ? ' hoje' : ''}" data-grupo="${g.dia}${g.fatura ? 'f' : ''}"><h3 class="dia-topo"><span>${g.fatura ? `<i class="ti ti-credit-card" aria-hidden="true"></i> Fatura do cartão · ${formatDateBR(g.dia).slice(0, 5)}` : nomeDoDia(g.dia)}</span>${hoje ? '<i class="agora" aria-hidden="true"><i></i></i>' : ''}
     <span>${entrou ? `<span class="positivo">+${num(entrou)}</span>` : ''}${saiu < 0 ? `<span class="positivo">+${num(-saiu)}</span>` : saiu ? num(saiu) : ''}</span></h3>
     <div class="lista">${g.itens.map((t) => itemHTML(t)).join('')}</div></section>`;
 }

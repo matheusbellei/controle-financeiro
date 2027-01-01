@@ -127,6 +127,43 @@ class Movimento(UITest):
                 self.tema(nome, cor); self.login()
                 p = self.page
                 p.wait_for_selector('#heroi-arte.viva', state='attached')
-                p.evaluate("Cena.reagir(); Cena.virarMes(1); Cena.virarMes(-1)")
+                p.evaluate("Cena.chegar(); Cena.reagir(); Cena.reagir()")
                 self.lancar(); p.wait_for_timeout(500)
                 self.assertEqual(self.errors, [])
+
+    def test_cena_descansa_sem_ninguem_mexer_e_acorda_no_toque(self):
+        self.page.add_init_script("{ const st = window.setTimeout; window.setTimeout = (f, ms, ...a) => st(f, ms === 60000 ? 700 : ms, ...a); }")  # 1 minuto em 0,7 s
+        self.tema('reino', 'aurora')
+        self.login()
+        p = self.page
+        p.wait_for_selector('#heroi-arte.viva .cena-viva', state='attached')
+        quadro = lambda: p.evaluate("document.querySelector('.cena-viva').toDataURL()")
+        p.wait_for_selector('#heroi-arte:not(.viva)', state='attached')
+        antes = quadro(); p.wait_for_timeout(500)
+        self.assertEqual(quadro(), antes)
+        p.mouse.click(200, 600)
+        p.wait_for_selector('#heroi-arte.viva', state='attached')
+        p.wait_for_timeout(400)
+        self.assertNotEqual(quadro(), antes)
+
+    def test_tema_tocado_depressa_vale_o_ultimo(self):
+        self.login()
+        self.go('config')
+        p = self.page
+        for t in ['castelo', 'sumi', 'formas']: p.click(f'#aj-temas [data-opcao="{t}"]')
+        p.wait_for_selector('html[data-visual="formas"]', state='attached')
+        p.wait_for_timeout(900)
+        self.assertEqual(p.get_attribute('html', 'data-visual'), 'formas')
+
+    def test_petalas_nao_passam_por_tras_do_saldo(self):
+        self.tema('sumi', 'sakura')
+        self.login()
+        p = self.page
+        for largura in (320, 360, 412):
+            p.set_viewport_size({'width': largura, 'height': 740})
+            saldo, petala = p.evaluate('''() => {
+              const fim = Math.max(...[...document.querySelectorAll('#heroi-placa *')].map((e) => e.getBoundingClientRect().right));
+              let x = 9999;
+              for (const e of document.querySelectorAll('#heroi-arte .petala')) { const a = e.getAnimations()[0], t = a.effect.getComputedTiming(); a.pause(); for (let k = 0; k <= 20; k++) { a.currentTime = t.delay + t.duration * k / 20; if (getComputedStyle(e).opacity > .05) x = Math.min(x, e.getBoundingClientRect().left); } }
+              return [fim, x]; }''')
+            self.assertGreater(petala, saldo - 2, largura)

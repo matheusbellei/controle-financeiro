@@ -121,10 +121,13 @@ const Mov = (() => {
   const piscar = (el) => animar(el, [{ transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' }], { duration: 220, easing: 'ease-in-out' });
   const negar = (el) => animar(el, [0, -5, 5, -3, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 300, easing: 'ease-out' });
   // Troca de tema: espera as letras e a imagem (no máximo 0,7 s) e abre o tema novo em círculo, a partir do botão tocado.
+  let pedido = 0;
   async function revelar(origem, mudar, preparar) {
     if (!document.startViewTransition || !ligado()) { mudar(); return; }
+    const vez = ++pedido;
     const r = origem.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
     await Promise.race([Promise.allSettled(preparar()), new Promise((ok) => { setTimeout(ok, 700); })]);
+    if (vez !== pedido) return; // tocou em outro tema enquanto este chegava
     const raio = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
     const t = document.startViewTransition(mudar);
     t.ready.then(() => document.documentElement.animate({ clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${raio}px at ${x}px ${y}px)`] },

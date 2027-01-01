@@ -179,7 +179,7 @@ Onde algo acima disser o contrário, vale o que está aqui.
 
 ## Temas e animações (01/01/2027)
 - **Mesmos temas da agenda:** Azulejos (4 desenhos, 12 cores), Castelo, Reino dos dragões, Biblioteca do mago, Formas e Sumi-ê, em claro e escuro. O Café continua igual e é o padrão. A escolha fica em Configurações › Aparência e vale só no aparelho (`financas-visual`). Sem mudança no banco.
-- **Cópias da agenda:** `css/temas-cores.css`, `css/temas-estampas.css` e `temas/` são as da agenda-estudos. Para mudar uma cor ou um desenho, mude lá e copie. O que é deste app está em `css/temas.css`. *Se errado:* os dois apps ficam diferentes.
+- **Cópias da agenda:** `css/temas-cores.css`, `css/temas-estampas.css` e `temas/` (desenhos parados e tiras das cenas vivas) são as da agenda-estudos. Para mudar uma cor ou um desenho, mude lá e copie. O que é deste app está em `css/temas.css`. *Se errado:* os dois apps ficam diferentes.
 - **Chaves com prefixo `financas-`:** os apps do mesmo endereço dividem o armazenamento do navegador. Só `tema` (claro, escuro ou automático) já existia sem prefixo e ficou assim.
 - **No Mês, o saldo fica na cena do alto**, com o olho ao lado. Ao rolar, a cena sobe inteira; quando ela sai, entra a barra de sempre, com o olho. Nas outras telas não há cena: quem entra nelas quer os dados logo no topo.
 - **O desenho nunca fica por baixo de texto, marca ou botão.** Em celular estreito a arte escorrega para a direita. Há teste com saldo de seis dígitos de 320 a 412 px.
@@ -187,8 +187,12 @@ Onde algo acima disser o contrário, vale o que está aqui.
 - **Orçamento nos temas:** a barra em dia usa um tom quieto e a de limite estourado, além da cor, fica listrada. *Motivo:* nos temas vermelhos, toda barra parecia estourada.
 - **Animações em três níveis** (`financas-animacoes`): Completas, Só as de uso e Desligadas. Sem escolha, começa em Completas, ou em Desligadas se o aparelho pedir menos movimento. Valem no Café também.
   - *De uso:* janela sobe do rodapé e desce por ele; a tela nova vem do lado do botão tocado, e o mês, do lado da seta; número que mudou gira só nos algarismos diferentes; barra e gráfico partem de onde estavam; lançamento salvo acende na lista, e os outros abrem ou fecham espaço; campo que aparece abre lugar; a troca de tema se abre em círculo.
-  - *Da cena:* bandeiras, tochas, nuvens, pássaros, estrelas, dragão, velas, orbe, coruja, azulejos, folhas e pétalas. Ela reage quando um lançamento é salvo e quando o mês muda.
+  - *Da cena:* as da agenda (ver abaixo), no alto do Mês, e a linha de hoje na lista. A cena nasce quando o Mês abre e reage quando um lançamento é salvo e quando o mês muda.
   - Regras: resposta ao toque em até 0,3 s; janela, 0,4 s; número, barra, gráfico e troca de tema, até 0,65 s. Nada impede o toque nem atrasa a gravação; digitar e filtrar não animam nada.
-- **A cena não usa imagem nova:** `js/cenas.js` recorta bandeira, chama, asa etc. da própria cena, já na cor do tema, e redesenha 9 vezes por segundo. Para quando sai da vista, com o app em segundo plano ou após 1 minuto sem toque. As medidas são das mesmas cenas da agenda: para levar até lá, falta só ligar o arquivo às telas dela.
+- **Mesma cena e mesma regra de movimento da agenda** (pedido do Matheus, que comparou as duas lado a lado e escolheu a da agenda para os dois apps). Em pixel, `js/cenas.js` mostra uma tira de quadros por cima do desenho parado, 8 por segundo (`temas/<tema>-<cor>-<topo|larga>-<dia|noite>.webp`): os 24 primeiros são a volta contínua, e os outros, o acontecimento (o dragão cospe fogo, o cavaleiro sai do portão, o livro voa). Em vetor, as peças de azulejo viram, o sol se põe e nasce, e as pétalas caem. Para mudar uma cena, mude na agenda e copie. *Se errado:* os dois apps voltam a ficar diferentes.
+  - Para quando sai da vista, com o app em segundo plano ou após 1 minuto sem toque (`data-descanso`, que também para a linha de hoje).
+  - Da agenda não vieram as pecinhas que estouram ao cumprir um bloco: aqui o que se salva quase sempre é gasto, e gasto não se comemora.
+  - O que foi daqui para lá: os três níveis, o descanso, a troca de tema em círculo, o número que gira e o item recém-criado que nasce aceso.
+- **Troca de tema:** tocando em vários temas depressa, vale o último, e a abertura em círculo não segura os toques.
 - **Versão nos endereços:** `css/` e `js/` levam `?v=N`, igual ao número do cache no `sw.js`; um teste confere. *Se errado:* o app instalado abre a página nova com o estilo antigo.
 - **Ícone neutro**, em grafite e branco, par do da agenda, com nome de arquivo novo (o Chrome só troca o ícone instalado quando o endereço muda). O desenho continua sendo a moeda com R$.
